@@ -22,14 +22,28 @@ fetch(sidebarFile)
   .then((html) => {
     document.getElementById("sidebar-navbar").innerHTML = html;
 
-    // --- 1. SIDEBAR HAMBURGER LOGIC ---
+    // --- 1. SIDEBAR TOGGLE (hamburger button AND logo click) ---
     const btn = document.getElementById("hamburger");
     const sidebar = document.getElementById("sidebar");
+    const brand = sidebar ? sidebar.querySelector(".brand") : null;
 
-    if (btn && sidebar) {
-      btn.onclick = () => {
-        sidebar.classList.toggle("closed");
-        document.body.classList.toggle("sidebar-closed");
+    const toggleSidebar = () => {
+      sidebar.classList.toggle("closed");
+      document.body.classList.toggle("sidebar-closed");
+    };
+
+    if (btn && sidebar) btn.onclick = toggleSidebar;
+
+    if (brand && sidebar) {
+      brand.onclick = toggleSidebar;
+      brand.setAttribute("role", "button");
+      brand.setAttribute("tabindex", "0");
+      brand.setAttribute("aria-label", "Toggle sidebar");
+      brand.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleSidebar();
+        }
       };
     }
 
@@ -80,7 +94,6 @@ fetch(sidebarFile)
     });
 
     // --- 5. PAGE TITLE & ACTIVE LINK LOGIC ---
-
     const pathParts = window.location.pathname.split("/");
     const currentPage = pathParts[pathParts.length - 1] || "dashboard.php";
 

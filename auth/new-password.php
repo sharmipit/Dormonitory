@@ -1,35 +1,73 @@
 <?php
 session_start();
-require '../config/db.php';
+require __DIR__ . '/../config/db.php';
 
-// Block access if not verified
-if (!isset($_SESSION['verified']) || !$_SESSION['verified']) {
+/** Forget everything about the reset flow. */
+function clear_reset_session(): void
+{
+    unset(
+        $_SESSION['reset_email'], $_SESSION['reset_table'], $_SESSION['reset_expires'],
+        $_SESSION['reset_attempts'], $_SESSION['reset_verified'], $_SESSION['reset_last_sent']
+    );
+}
+
+// Block access unless the code was verified, is still inside its time window, and the table is valid
+$table = $_SESSION['reset_table'] ?? null;
+if (
+    empty($_SESSION['reset_verified']) ||
+    empty($_SESSION['reset_email']) ||
+    !in_array($table, ['resident', 'admin'], true)
+) {
     header('Location: forgot-password.php');
-    exit();
+    exit;
+}
+if (time() > (int) ($_SESSION['reset_expires'] ?? 0)) {
+    clear_reset_session();
+    $_SESSION['error'] = 'Your reset session expired. Please request a new code.';
+    header('Location: forgot-password.php');
+    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $new_password = $_POST['new_password'];
-    $confirm = $_POST['confirm_password'];
-    $email = $_SESSION['email'];
-    $table = $_SESSION['table'];
+    $new_password = (string) ($_POST['new_password'] ?? '');
+    $confirm = (string) ($_POST['confirm_password'] ?? '');
 
-    if ($new_password !== $confirm) {
-        $_SESSION['error'] = "Passwords do not match.";
+    // The browser checks these too, but the server must never trust the browser
+    if (strlen($new_password) < 8) {
+        $_SESSION['error'] = 'Password must be at least 8 characters.';
         header('Location: new-password.php');
-        exit();
+        exit;
+    }
+    if (strlen($new_password) > 72) {
+        $_SESSION['error'] = 'Password must be 72 characters or fewer.';
+        header('Location: new-password.php');
+        exit;
+    }
+    if ($new_password !== $confirm) {
+        $_SESSION['error'] = 'Passwords do not match.';
+        header('Location: new-password.php');
+        exit;
     }
 
-    $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-    $stmt = $pdo->prepare("UPDATE {$table} SET pass = ?, reset_code = NULL WHERE email = ?");
-    $stmt->execute([$hashed, $email]);
+    try {
+        $stmt = $pdo->prepare("UPDATE {$table} SET pass = ?, reset_code = NULL WHERE email = ?");
+        $stmt->execute([password_hash($new_password, PASSWORD_DEFAULT), $_SESSION['reset_email']]);
+    } catch (PDOException $e) {
+        error_log('New password DB error: ' . $e->getMessage());
+        $_SESSION['error'] = 'Something went wrong while saving your password. Please try again.';
+        header('Location: new-password.php');
+        exit;
+    }
 
-    // Clear session
-    unset($_SESSION['email'], $_SESSION['verified']);
+    // Send the user to the login page of the portal they reset (and show the success message there)
+    $loginPage = $table === 'admin' ? 'login-management-access.php' : 'login-resident-portal.php';
 
-    $_SESSION['success'] = "Password reset successful. You can now log in.";
-    header('Location: login.html');
-    exit();
+    clear_reset_session();
+    session_regenerate_id(true);
+
+    $_SESSION['success'] = 'Password reset successful. You can now log in.';
+    header('Location: ' . $loginPage);
+    exit;
 }
 ?>
 
@@ -43,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../assets/css/auth-styles.css" />
+    <link rel="stylesheet" href="../assets/css/auth/new-password.css" />
 </head>
 
 <body>
@@ -72,32 +110,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <?php if (isset($_SESSION['error'])): ?>
                     <div class="alert alert-danger">
-                        <?= $_SESSION['error'];
+                        <?= htmlspecialchars($_SESSION['error']);
                         unset($_SESSION['error']); ?>
                     </div>
                 <?php endif; ?>
 
                 <form action="new-password.php" method="POST" class="needs-validation" novalidate>
 
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label for="password" class="form-label">New Password</label>
                         <div class="input-group-custom">
                             <i class="bi bi-lock"></i>
-                            <input type="password" class="form-control no-validate-icon" id="password"
-                                name="new_password" placeholder="Enter your new password" required>
-                            <i class="bi bi-eye toggle-password" id="togglePassword"></i>
+                            <input type="password" class="form-control" id="password" name="new_password"
+                                placeholder="At least 8 characters" minlength="8" maxlength="72" autocomplete="new-password" required>
                         </div>
-                        <div class="invalid-feedback">Please enter a new password.</div>
+                        <div class="invalid-feedback">Use at least 8 characters.</div>
                     </div>
 
-                    <div class="mb-5">
+                    <div class="mb-4">
                         <label for="confirmPassword" class="form-label">Confirm Password</label>
                         <div class="input-group-custom">
                             <i class="bi bi-lock"></i>
-                            <input type="password" class="form-control no-validate-icon" id="confirmPassword"
-                                name="confirm_password" placeholder="Confirm your new password" required>
+                            <input type="password" class="form-control" id="confirmPassword" name="confirm_password"
+                                placeholder="Confirm new password" maxlength="72" autocomplete="new-password" required>
                         </div>
-                        <div id="confirmFeedback" class="invalid-feedback">Please confirm your password.</div>
+                        <div id="confirmFeedback" class="invalid-feedback">Confirm your password.</div>
                     </div>
 
                     <button type="submit" class="btn-auth-primary w-100">
@@ -109,6 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </section>
     </main>
 
+    <script src="../assets/js/password-toggle.js"></script>
     <script>
         (() => {
             'use strict'
@@ -116,20 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             const p1 = document.getElementById('password');
             const p2 = document.getElementById('confirmPassword');
             const feedback = document.getElementById('confirmFeedback');
-            const toggleBtn = document.getElementById('togglePassword');
 
-            // 1. Password Visibility Toggle 
-            toggleBtn.addEventListener('click', function () {
-
-                const type = p1.getAttribute('type') === 'password' ? 'text' : 'password';
-                p1.setAttribute('type', type);
-                p2.setAttribute('type', type);
-
-                this.classList.toggle('bi-eye');
-                this.classList.toggle('bi-eye-slash');
-            });
-
-            // 2. Form Submission & Custom Validation 
+            // Form submission and "passwords match" validation
             form.addEventListener('submit', (event) => {
 
                 p2.setCustomValidity("");
@@ -149,10 +175,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 form.classList.add('was-validated');
             }, false);
 
-            // --- 3. Real-time feedback cleanup ---
-            p2.addEventListener('input', () => {
-                p2.setCustomValidity("");
-            });
+            // Clear the mismatch error as soon as the user edits either field
+            p1.addEventListener('input', () => p2.setCustomValidity(""));
+            p2.addEventListener('input', () => p2.setCustomValidity(""));
         })()
     </script>
 </body>

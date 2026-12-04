@@ -1,0 +1,166 @@
+<!-- INDEX/LANDING PAGE -->
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dormonitory</title>
+    <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/index.css" />
+</head>
+
+<body>
+    <main class="landing-container">
+        <section class="hero-left">
+            <div class="pattern-overlay"></div>
+            
+            <div class="logo-area">
+                <img src="assets/img/primary-logo.png" alt="Dormonitory Logo" class="main-logo">
+            </div>
+            <div class="content-area">
+                <p class="tagline">Your all-in-one digital companion for a seamless, secure, and social dormitory experience.</p>
+                <div class="button-group">
+                    <a href="auth/login.html" class="btn btn-landing-white">Get Started</a>
+                    <a href="#about-section" class="btn btn-landing-white">About Us</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="hero-right">
+            <div class="image-wrapper">
+                <img src="assets/img/rubia-img1.png" alt="Rubia Dormitory" class="building-img">
+                
+                <div class="info-pill p-secure"><strong>Secure</strong><span>Safety at your fingertips</span></div>
+                <div class="info-pill p-seamless"><strong>Seamless</strong><span>The living experience, simplified</span></div>
+                <div class="info-pill p-connected"><strong>Connected</strong><span>Your community hub</span></div>
+                
+                <div class="floating-icon icon-key icon-lg"><i class="bi bi-key"></i></div>
+                <div class="floating-icon icon-user icon-lg"><i class="bi bi-person-plus"></i></div>
+                <div class="floating-icon icon-shield icon-lg"><i class="bi bi-shield-check"></i></div>
+
+            </div>
+        </section>
+    </main>
+
+<section id="about-section" class="about-fullscreen">
+    <div class="about-blur-overlay"></div> 
+    
+    <div class="container about-container">
+        <!-- Header Reveal -->
+        <div class="text-center mb-5 about-header reveal">
+            <span class="about-pre-title">DISCOVER OUR VISION</span>
+            <h2 class="about-title-luxury">About <span>Dormonitory</span></h2>
+            <p class="about-subtitle">The future of modern living management.</p>
+            <div class="header-accent-line mx-auto"></div>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            <div class="col-lg-10 mb-5 reveal">
+                <div class="mission-glass-panel">
+                    <h3 class="mission-label">Our Mission</h3>
+                    <p class="mission-description">
+                        Dormonitory was founded with a simple yet ambitious goal: to transform the way people experience shared living. 
+                        We believe that technology should bridge the gap between security and community, making daily life seamless 
+                        for both residents and property managers.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-4 reveal">
+                <div class="feature-card-centered">
+                    <div class="feature-icon-circle">
+                        <i class="bi bi-globe-americas"></i>
+                    </div>
+                    <h4>Global Standard</h4>
+                    <p>Used by top-tier properties worldwide to maintain excellence.</p>
+                </div>
+            </div>
+
+            <div class="col-md-4 reveal">
+                <div class="feature-card-centered">
+                    <div class="feature-icon-circle">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                    <h4>Community First</h4>
+                    <p>Built to foster connections and engagement among residents.</p>
+                </div>
+            </div>
+
+            <div class="col-md-4 reveal">
+                <div class="feature-card-centered">
+                    <div class="feature-icon-circle">
+                        <i class="bi bi-shield-lock-fill"></i>
+                    </div>
+                    <h4>Bank-Grade Security</h4>
+                    <p>Your safety and data are protected by industry-leading protocols.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="footer-full">
+    <div class="footer-pattern"></div>
+    
+    <div class="container footer-container">
+        <div class="footer-main">
+            <div class="footer-brand">
+                <img src="assets/img/secondary-logo.png" alt="Dormonitory Logo" class="footer-logo">
+                <p class="footer-tagline">Your blueprint for a safer stay.</p>
+            </div>
+
+            <div class="footer-action">
+                <a href="#" class="btn-back-top">
+                    <i class="bi bi-arrow-up"></i>
+                    <span>BACK TO TOP</span>
+                </a>
+            </div>
+        </div>
+
+        <hr class="footer-divider">
+
+        <div class="footer-bottom">
+            <p>&copy; 2026 Dormonitory. All Rights Reserved.</p>
+        </div>
+    </div>
+</footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+
+            const observerOptions = {
+                threshold: 0.15,
+                rootMargin: "0px 0px -50px 0px" 
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('active');
+                    }
+                });
+            }, observerOptions);
+
+            const revealElements = document.querySelectorAll('.reveal');
+            revealElements.forEach(el => observer.observe(el));
+
+            const backToTopBtn = document.querySelector('.btn-back-top');
+            if (backToTopBtn) {
+                backToTopBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    window.scrollTo({
+                        top: 0,
+                        behavior: 'smooth'
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html>

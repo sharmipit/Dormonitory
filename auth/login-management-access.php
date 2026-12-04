@@ -3,11 +3,21 @@
 session_start();
 require_once __DIR__ . '/../vendor/autoload.php';
 
-$dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../');
-$dotenv->load();
+Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
-$siteKey = $_ENV['RECAPTCHA_SITE_KEY'];
+$siteKey = $_ENV['RECAPTCHA_SITE_KEY'] ?? '';
 
+// One-time messages from the validate script / password reset
+$error = $_SESSION['error'] ?? null;
+$success = $_SESSION['success'] ?? null;
+$old = $_SESSION['old'] ?? [];
+unset($_SESSION['error'], $_SESSION['success'], $_SESSION['old']);
+
+// Safe value for re-filling a field after an error
+function old(array $old, string $key): string
+{
+    return htmlspecialchars($old[$key] ?? '', ENT_QUOTES, 'UTF-8');
+}
 ?>
 
 <!doctype html>
@@ -20,7 +30,7 @@ $siteKey = $_ENV['RECAPTCHA_SITE_KEY'];
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../assets/css/auth-styles.css" />
+    <link rel="stylesheet" href="../assets/css/auth/login-management-access.css" />
 </head>
 
 <body>
@@ -59,42 +69,33 @@ $siteKey = $_ENV['RECAPTCHA_SITE_KEY'];
                 <h2 class="auth-title">Welcome!</h2>
                 <p class="auth-subtitle">Securely manage your property operations and resident safety.</p>
 
-                <!--PHP VALIDATION-->
-                <?php if (isset($_SESSION['error'])): ?>
-                    <div class="alert alert-danger" role="alert">
-                        <?= $_SESSION['error'];
-                        unset($_SESSION['error']); ?>
-                    </div>
+                <?php if ($error): ?>
+                    <div class="alert alert-danger" role="alert"><?= htmlspecialchars($error) ?></div>
                 <?php endif; ?>
-                <!--END-->
 
-                <form action="management-login_validate.php" method="POST" class="needs-validation" novalidate>
-                    <div class="mb-4">
-                        <label for="email" class="form-label">Email Address</label>
-                        <div class="input-group-custom">
-                            <i class="bi bi-envelope"></i>
-                            <input type="email" class="form-control" id="email" name="email"
-                                placeholder="username@gmail.com" required>
-                        </div>
-                        <div class="invalid-feedback">Please enter a valid administrator email.</div>
+                <?php if ($success): ?>
+                    <div class="alert alert-success" role="alert"><?= htmlspecialchars($success) ?></div>
+                <?php endif; ?>
+
+                <form action="management-login_validate.php" method="POST" class="needs-validation" data-busy-text="Logging in..." novalidate>
+                    <div class="mb-3">
+                    <label for="email" class="form-label">Email Address</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-envelope"></i>
+                        <input type="email" class="form-control" id="email" name="email" placeholder="username@gmail.com" autocomplete="email" required>
                     </div>
-
-                    <div class="mb-2">
-                        <label for="password" class="form-label">Password</label>
-                        <div class="input-group-custom">
-                            <i class="bi bi-lock"></i>
-                            <input type="password" class="form-control" id="password" name="password"
-                                placeholder="Enter your password" required>
-                        </div>
-                        <div class="invalid-feedback">Password is required.</div>
+                    <div class="invalid-feedback">Enter a valid admin email.</div>
                     </div>
-
-                    <div class="text-end mb-4">
+                    <div class="mb-3">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-lock"></i>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                    </div>
+                    <div class="invalid-feedback">Password is required.</div>
+                    </div>
+                    <div class="text-end mb-3">
                         <a href="forgot-password.php" class="forgot-link">Forgot Password?</a>
-                    </div>
-
-                    <div class="mb-3 text-center">
-                        <div class="g-recaptcha" data-sitekey="<?= htmlspecialchars($siteKey) ?>"></div>
                     </div>
 
                     <button type="submit" class="btn-auth-primary w-100">Login</button>
@@ -103,61 +104,36 @@ $siteKey = $_ENV['RECAPTCHA_SITE_KEY'];
                         <span>or Log In with</span>
                     </div>
 
-                    <a href="../googleAuth/google-login.php" class="btn-google-auth w-100"
-                        style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;">
-                        <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" alt="Google Logo"
-                            style="width: 20px;">
+                    <a href="../googleAuth/google-login.php?portal=management" class="btn-google-auth w-100">
+                        <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" alt="Google Logo">
                         Continue with Google
                     </a>
+
+                    <!-- reCAPTCHA modal: opens after the fields are valid. It sits INSIDE the form so the
+                         captcha token is submitted together with the fields. -->
+                    <div class="captcha-modal" id="captchaModal" data-sitekey="<?= htmlspecialchars($siteKey) ?>"
+                        role="dialog" aria-modal="true" aria-labelledby="captchaTitle" aria-hidden="true">
+                        <div class="captcha-card">
+                            <div class="captcha-icon"><i class="bi bi-shield-check"></i></div>
+                            <h3 id="captchaTitle">Quick security check</h3>
+                            <p>Please confirm you're not a robot to continue.</p>
+                            <div class="captcha-widget" id="captchaBox"></div>
+                            <div class="captcha-msg" id="captchaMsg" role="alert"></div>
+                            <button type="button" class="captcha-cancel" id="captchaCancel">Cancel</button>
+                        </div>
+                    </div>
                 </form>
 
-                <div class="login-redirect mt-4 text-center">
+                <div class="login-redirect">
                     Don't have an account? <a href="signup-management-access.php" class="fw-bold">Sign Up</a>
                 </div>
             </div>
         </section>
     </main>
 
-    <script>
-        (() => {
-            'use strict'
-            const forms = document.querySelectorAll('.needs-validation')
-            Array.from(forms).forEach(form => {
-                form.addEventListener('submit', event => {
-                    if (!form.checkValidity()) {
-                        event.preventDefault()
-                        event.stopPropagation()
-                    }
-                    form.classList.add('was-validated')
-                }, false)
-            })
-        })()
-
-        // reCAPTCHA form display
-        Array.from(forms).forEach(form => {
-            form.addEventListener('submit', event => {
-
-                // reCAPTCHA check
-                const recaptchaResponse = grecaptcha.getResponse();
-                if (recaptchaResponse.length === 0) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    alert('Please complete the reCAPTCHA.');
-                    return;
-                }
-
-                if (!form.checkValidity()) {
-                    event.preventDefault()
-                    event.stopPropagation()
-                }
-                form.classList.add('was-validated')
-            }, false)
-        })
-    </script>
-
-    <!-- reCAPTCHA form display-->
-    <script src="https://www.google.com/recaptcha/api.js"></script>
-
+    <script src="../assets/js/password-toggle.js"></script>
+    <script src="../assets/js/auth-captcha-modal.js"></script>
+    <script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>
 </body>
 
 </html>

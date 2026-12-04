@@ -68,7 +68,8 @@ $display_name = $_SESSION['firstname'] ?? "Resident";
     <p>Are you sure you want to sign out of your account?</p>
     <div class="modal-actions">
       <button class="modal-btn cancel-btn" id="cancel-signout">Cancel</button>
-      <a href="/Dormonitory/index.html" class="modal-btn confirm-btn" style="background: #dc2626; color: white;">Sign
+      <!-- logout.php really ends the session, then sends the user to the landing page -->
+      <a href="/Dormonitory/auth/logout.php" class="modal-btn confirm-btn" style="background: #dc2626; color: white;">Sign
         Out</a>
     </div>
   </div>

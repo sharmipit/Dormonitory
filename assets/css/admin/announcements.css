@@ -1,0 +1,63 @@
+/* Announcements
+   Loaded only by admin/announcements.php. Shell (sidebar/navbar) styles live in sidebar-navbar-styles.css. */
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root { --bg-page:#f0f1f8; --bg-card:#fff; --bg-button:#f4f5fb; --accent:#3030b6; --accent-light:#e8e9f8; --text-primary:#3e4755; --text-secondary:#9e9a9a; --shadow-card:0 2px 12px rgba(60,65,168,.07); --shadow-btn:0 2px 8px rgba(60,65,168,.2); --radius-card:16px; --radius-btn:12px; --font-main:"Inter",sans-serif; }
+body { font-family:var(--font-main); background:var(--bg-page); min-height:100vh; color:var(--text-primary); }
+.add-res-btn { display:flex; align-items:center; justify-content:center; gap:8px; background:var(--accent); color:#fff; border:none; border-radius:50px; padding:10px 22px; width:fit-content; min-width:160px; font-size:.875rem; font-weight:600; font-family:var(--font-main); cursor:pointer; transition:opacity .2s ease, transform .1s ease; box-shadow:var(--shadow-btn); margin-bottom:20px; }
+.add-res-btn:hover { opacity:.9; transform:translateY(-1px); }
+.add-res-btn:active { transform:translateY(0); }
+.ann-wrap { background:var(--bg-card); border-radius:var(--radius-card); box-shadow:var(--shadow-card); overflow:hidden; font-family:var(--font-main); }
+.ann-topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 24px; border-bottom:1px solid #f0f1f8; }
+.search { display:flex; align-items:center; background:#f1f2f6; padding:10px 15px; border-radius:30px; width:300px; max-width:100%; }
+.search input { border:none; outline:none; background:transparent; margin-left:10px; width:100%; font-family:var(--font-main); font-size:.95rem; color:var(--text-primary); }
+.ann-filter { display:flex; align-items:center; gap:8px; background:#f4f5fb; border:1.5px solid #e8e9f8; border-radius:10px; padding:9px 14px; font-size:13.5px; color:var(--text-primary); cursor:pointer; font-family:var(--font-main); transition:border-color .2s; user-select:none; position:relative; }
+.ann-filter:hover { border-color:var(--accent); }
+.ann-dropdown { position:absolute; top:calc(100% + 6px); right:0; background:#fff; border:1.5px solid #e8e9f8; border-radius:10px; box-shadow:0 8px 24px rgba(48,48,182,.12); min-width:150px; z-index:100; overflow:hidden; display:none; }
+.ann-dropdown.open { display:block; }
+.ann-dropdown-item { padding:10px 16px; font-size:13px; color:var(--text-primary); cursor:pointer; transition:background .12s; }
+.ann-dropdown-item:hover { background:#f4f5fb; color:var(--accent); }
+.ann-table-head { display:grid; grid-template-columns:1fr 180px 180px 100px; padding:12px 24px; background:#fafbff; border-bottom:1px solid #f0f1f8; }
+.ann-table-head span { font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--text-secondary); text-transform:uppercase; }
+.ann-row { display:grid; grid-template-columns:1fr 180px 180px 100px; align-items:center; padding:18px 24px; border-bottom:1px solid #f4f5fb; transition:background .15s; cursor:default; }
+.ann-row:last-child { border-bottom:none; }
+.ann-row:hover { background:#fafbff; }
+.ann-item { display:flex; flex-direction:row; align-items:center; gap:14px; min-width:0; }
+.ann-item > div:last-child { min-width:0; }
+.ann-title { font-size:14px; font-weight:600; color:var(--text-primary); }
+.ann-desc { font-size:12.5px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:320px; }
+.ann-badge { display:inline-flex; align-items:center; padding:4px 12px; border-radius:20px; font-size:.75rem; font-weight:600; letter-spacing:.07em; text-transform:capitalize; background:#e8e9f8; color:var(--accent); }
+.ann-date { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text-secondary); }
+.ann-actions { display:flex; justify-content:flex-end; }
+.ann-menu-btn { background:none; border:none; cursor:pointer; padding:6px 8px; border-radius:8px; color:var(--text-secondary); transition:background .15s, color .15s; display:flex; align-items:center; justify-content:center; width:40px; height:40px; flex-shrink:0; }
+.ann-menu-btn:hover { background:#e8e9f8; color:var(--accent); }
+.ann-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; border-top:1px solid #f0f1f8; background:#fafbff; }
+.ann-footer-info { font-size:13px; color:var(--text-secondary); }
+.ann-pagination { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.page-btn { width:32px; height:32px; border-radius:8px; border:none; background:#f4f5fb; color:var(--text-primary); font-size:13px; font-weight:500; cursor:pointer; transition:background .15s, color .15s; display:flex; align-items:center; justify-content:center; font-family:var(--font-main); }
+.page-btn:hover { background:#e8e9f8; color:var(--accent); }
+.page-btn.active { background:var(--accent); color:#fff; box-shadow:var(--shadow-btn); }
+.page-nav { padding:0 10px; height:32px; border-radius:8px; border:1.5px solid #e8e9f8; background:#fff; color:var(--text-primary); font-size:13px; font-weight:500; cursor:pointer; transition:border-color .15s; display:flex; align-items:center; font-family:var(--font-main); }
+.page-nav:hover { border-color:var(--accent); color:var(--accent); }
+.page-nav:disabled { opacity:.4; cursor:default; }
+.page-nav:disabled:hover { border-color:#e8e9f8; color:var(--text-primary); }
+.ann-thumb { width:45px; height:45px; object-fit:cover; border-radius:8px; flex-shrink:0; }
+@media (max-width:1100px) {
+  .ann-table-head, .ann-row { grid-template-columns:1fr 130px 130px 60px; }
+  .ann-desc { max-width:220px; }
+}
+@media (max-width:768px) {
+  .main { padding:15px; }
+  .ann-topbar { flex-direction:column; gap:12px; align-items:stretch; padding:16px; }
+  .search, .ann-filter { width:100%; }
+  .ann-filter { justify-content:space-between; }
+  .ann-table-head { display:none; }
+  .ann-row { display:flex; flex-direction:column; padding:20px; gap:12px; border-bottom:1px solid #eee; align-items:flex-start; }
+  .ann-item { width:100%; margin-bottom:5px; }
+  .ann-title { font-size:1.1rem; margin-bottom:4px; white-space:normal; }
+  .ann-desc { font-size:.9rem; color:#666; line-height:1.4; white-space:normal; max-width:none; }
+  .ann-row > div:nth-child(2) { order:-1; }
+  .ann-date { font-size:.85rem; color:#9e9a9a; }
+  .ann-footer { flex-direction:column; gap:20px; text-align:center; }
+  .ann-pagination { justify-content:center; width:100%; }
+  .add-res-btn, .alert-top-btn { width:100%; justify-content:center; }
+}

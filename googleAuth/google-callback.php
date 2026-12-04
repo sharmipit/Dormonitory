@@ -3,57 +3,113 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 session_start();
 require_once __DIR__ . '/../config/db.php';
+Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
-$dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../');
-$dotenv->load();
+// What google-login.php remembered about this attempt
+$oauth = $_SESSION['google_oauth'] ?? null;
+unset($_SESSION['google_oauth']);
 
-$client = new Google\Client();
-$client->setClientId($_ENV['GOOGLE_CLIENT_ID']);
-$client->setClientSecret($_ENV['GOOGLE_CLIENT_SECRET']);
-$client->setRedirectUri($_ENV['GOOGLE_REDIRECT']);
+$portal = ($oauth['portal'] ?? 'resident') === 'management' ? 'management' : 'resident';
+$mode = ($oauth['mode'] ?? 'login') === 'signup' ? 'signup' : 'login';
 
-if (isset($_GET['code'])) {
-    $token = $client->fetchAccessTokenWithAuthCode($_GET['code']);
+$pages = [
+    'resident'   => ['login' => 'login-resident-portal.php',   'signup' => 'signup-resident-portal.php'],
+    'management' => ['login' => 'login-management-access.php', 'signup' => 'signup-management-access.php'],
+];
+$errorPage = '../auth/' . $pages[$portal][$mode];
 
-    if (!isset($token['error'])) {
-        $client->setAccessToken($token['access_token']);
-
-        $oauth2 = new Google\Service\Oauth2($client);
-        $userInfo = $oauth2->userinfo->get();
-
-        $email = $userInfo->email;
-        $name = $userInfo->name;
-
-        // Check if resident exists with this email
-        $stmt = $pdo->prepare("SELECT * FROM resident WHERE email = ?");
-        $stmt->execute([$email]);
-        $resident = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($resident) {
-            // Existing resident — log them in
-            $_SESSION['loggedin'] = true;
-            $_SESSION['id'] = $resident['resident_id'];
-            $_SESSION['email'] = $resident['email'];
-            $_SESSION['firstname'] = $resident['first_name'];
-            header('Location: ../resident/home.php');
-            exit();
-        } else {
-            // No account found
-            $_SESSION['error'] = "No resident account found for this Google email. Please sign up first.";
-            header('Location: ../auth/login-resident-portal.php');
-            header('Location: ../auth/login-management-access.php');
-            exit();
-        }
-
-    } else {
-        $_SESSION['error'] = 'Google login failed. Please try again.';
-        header('Location: ../auth/login-resident-portal.php');
-        header('Location: ../auth/login-management-access.php');
-        exit();
-    }
-} else {
-    $_SESSION['error'] = 'Invalid login attempt.';
-    header('Location: ../auth/login-resident-portal.php');
-    header('Location: ../auth/login-management-access.php');
+function google_fail(string $message, string $page): void
+{
+    $_SESSION['error'] = $message;
+    header('Location: ' . $page);
     exit();
 }
+
+if (!$oauth) {
+    google_fail('Your Google sign-in session expired. Please try again.', $errorPage);
+}
+if (isset($_GET['error'])) {
+    google_fail('Google sign-in was cancelled.', $errorPage);
+}
+if (
+    empty($_GET['code']) || !is_string($_GET['code']) ||
+    empty($_GET['state']) || !is_string($_GET['state']) ||
+    !hash_equals((string) $oauth['state'], $_GET['state'])
+) {
+    google_fail('Invalid login attempt. Please try again.', $errorPage);
+}
+
+try {
+    $client = new Google\Client();
+    $client->setClientId($_ENV['GOOGLE_CLIENT_ID'] ?? '');
+    $client->setClientSecret($_ENV['GOOGLE_CLIENT_SECRET'] ?? '');
+    $client->setRedirectUri($_ENV['GOOGLE_REDIRECT'] ?? '');
+
+    $token = $client->fetchAccessTokenWithAuthCode($_GET['code']);
+    if (isset($token['error'])) {
+        throw new RuntimeException($token['error_description'] ?? $token['error']);
+    }
+    $client->setAccessToken($token);
+
+    $userInfo = (new Google\Service\Oauth2($client))->userinfo->get();
+} catch (Throwable $e) {
+    error_log('Google login error: ' . $e->getMessage());
+    google_fail('Google login failed. Please try again.', $errorPage);
+}
+
+$email = strtolower((string) $userInfo->email);
+if ($email === '' || !$userInfo->verifiedEmail) {
+    google_fail('Your Google email address is not verified.', $errorPage);
+}
+
+// Look the email up in the table that matches the portal the user came from
+try {
+    if ($portal === 'management') {
+        $stmt = $pdo->prepare('SELECT admin_id AS id, email, first_name FROM admin WHERE email = ? LIMIT 1');
+    } else {
+        $stmt = $pdo->prepare('SELECT resident_id AS id, email, first_name FROM resident WHERE email = ? LIMIT 1');
+    }
+    $stmt->execute([$email]);
+    $account = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Google login DB error: ' . $e->getMessage());
+    google_fail('Something went wrong on our side. Please try again.', $errorPage);
+}
+
+if (!$account) {
+    if ($mode === 'signup') {
+        // No account yet: bring the user back to the sign-up form with the Google details
+        // already filled in, so they only need to add the rest (and a password).
+        $_SESSION['old'] = [
+            'first_name' => mb_substr(trim((string) ($userInfo->givenName ?? '')), 0, 100),
+            'last_name'  => mb_substr(trim((string) ($userInfo->familyName ?? '')), 0, 100),
+            'email'      => $email,
+        ];
+        $_SESSION['success'] = 'Google confirmed your email. Please complete the form below to create your account.';
+        header('Location: ' . $errorPage);
+        exit();
+    }
+    $who = $portal === 'management' ? 'management' : 'resident';
+    google_fail("No $who account found for this Google email. Please sign up first.", $errorPage);
+}
+
+// Success: fresh session, then go to the right dashboard
+session_regenerate_id(true);
+if ($portal === 'management') {
+    $_SESSION = [
+        'loggedin'  => true,
+        'admin_id'  => $account['id'],
+        'email'     => $account['email'],
+        'firstname' => $account['first_name'],
+    ];
+    header('Location: ../admin/dashboard.php');
+} else {
+    $_SESSION = [
+        'loggedin'  => true,
+        'id'        => $account['id'],
+        'email'     => $account['email'],
+        'firstname' => $account['first_name'],
+    ];
+    header('Location: ../resident/home.php');
+}
+exit();

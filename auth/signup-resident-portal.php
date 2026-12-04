@@ -1,7 +1,23 @@
 <?php
 
 session_start();
+require_once __DIR__ . '/../vendor/autoload.php';
 
+Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
+
+$siteKey = $_ENV['RECAPTCHA_SITE_KEY'] ?? '';
+
+// One-time messages from the validate script
+$error = $_SESSION['error'] ?? null;
+$success = $_SESSION['success'] ?? null;
+$old = $_SESSION['old'] ?? [];
+unset($_SESSION['error'], $_SESSION['success'], $_SESSION['old']);
+
+// Safe value for re-filling a field after an error
+function old(array $old, string $key): string
+{
+    return htmlspecialchars($old[$key] ?? '', ENT_QUOTES, 'UTF-8');
+}
 ?>
 
 <!doctype html>
@@ -14,7 +30,7 @@ session_start();
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../assets/css/auth-styles.css" />
+    <link rel="stylesheet" href="../assets/css/auth/signup-resident-portal.css" />
 </head>
 
 <body>
@@ -40,7 +56,7 @@ session_start();
                 </a>
             </div>
 
-            <div class="login-box" style="max-width: 500px;">
+            <div class="login-box">
                 <div class="portal-badge">
                     <div class="badge-icon-box">
                         <i class="bi bi-person-fill"></i>
@@ -51,131 +67,105 @@ session_start();
                 <h2 class="auth-title">Join Us!</h2>
                 <p class="auth-subtitle">Create your resident account to start your digital dormitory journey.</p>
 
-                <!--- PHP VALIDATION DESIGN --->
-                <?php if (isset($_SESSION['error'])): ?>
-                <div class="alert alert-danger" role="alert">
-                    <?= $_SESSION['error'];
-                    unset($_SESSION['error']); ?>
-                </div>
+                <?php if ($error): ?>
+                    <div class="alert alert-danger" role="alert"><?= htmlspecialchars($error) ?></div>
                 <?php endif; ?>
 
-                <?php if (isset($_SESSION['success'])): ?>
-                <div class="alert alert-success" role="alert">
-                    <?= $_SESSION['success'];
-                    unset($_SESSION['success']); ?>
-                </div>
+                <?php if ($success): ?>
+                    <div class="alert alert-success" role="alert"><?= htmlspecialchars($success) ?></div>
                 <?php endif; ?>
-                <!--- END --->
 
-                <form action="resident-signup_validate.php" method="POST" class="needs-validation" novalidate>
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <label class="form-label">First Name</label>
-                            <div class="input-group-custom">
-                                <i class="bi bi-person"></i>
-                                <input type="text" class="form-control" name="first_name" placeholder="e.g., Juan"
-                                    required>
-                            </div>
-                            <div class="invalid-feedback">First name is required.</div>
+                <form action="resident-signup_validate.php" method="POST" class="needs-validation" data-busy-text="Creating account..." novalidate>
+                    <div class="field-row mb-3">
+                        <div class="field-col">
+                        <label for="first_name" class="form-label">First Name</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-person"></i>
+                        <input type="text" class="form-control" id="first_name" name="first_name" placeholder="e.g., Juan" autocomplete="given-name" maxlength="100" value="<?= old($old, 'first_name') ?>" required>
+                    </div>
+                    <div class="invalid-feedback">First name is required.</div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Last Name</label>
-                            <div class="input-group-custom">
-                                <i class="bi bi-person"></i>
-                                <input type="text" class="form-control" name="last_name" placeholder="e.g., Dela Cruz"
-                                    required>
-                            </div>
-                            <div class="invalid-feedback">Last name is required.</div>
+                        <div class="field-col">
+                        <label for="last_name" class="form-label">Last Name</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-person"></i>
+                        <input type="text" class="form-control" id="last_name" name="last_name" placeholder="e.g., Dela Cruz" autocomplete="family-name" maxlength="100" value="<?= old($old, 'last_name') ?>" required>
+                    </div>
+                    <div class="invalid-feedback">Last name is required.</div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                    <label for="email" class="form-label">Email Address</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-envelope"></i>
+                        <input type="email" class="form-control" id="email" name="email" placeholder="username@gmail.com" autocomplete="email" maxlength="100" value="<?= old($old, 'email') ?>" required>
+                    </div>
+                    <div class="invalid-feedback">Enter a valid email address.</div>
+                    </div>
+                    <div class="field-row mb-3">
+                        <div class="field-col">
+                        <label for="contactNumber" class="form-label">Contact Number</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-telephone"></i>
+                        <input type="text" class="form-control" id="contactNumber" name="contactNumber" placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" maxlength="11" inputmode="numeric" autocomplete="tel" value="<?= old($old, 'contactNumber') ?>" required>
+                    </div>
+                    <div class="invalid-feedback">Use 11 digits starting with 09.</div>
+                        </div>
+                        <div class="field-col">
+                        <label for="password" class="form-label">Password</label>
+                    <div class="input-group-custom">
+                        <i class="bi bi-lock"></i>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Min. 8 characters" minlength="8" maxlength="72" autocomplete="new-password" required>
+                    </div>
+                    <div class="invalid-feedback">Use at least 8 characters.</div>
                         </div>
                     </div>
 
-                    <div class="mb-4">
-                        <label class="form-label">Contact Number</label>
-                        <div class="input-group-custom">
-                            <i class="bi bi-telephone"></i>
-                            <input type="text" class="form-control" id="contactNumber" name="contactNumber"
-                                placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" maxlength="11" inputmode="numeric"
-                                required>
-                        </div>
-                        <div class="invalid-feedback">
-                            Enter an 11-digit contact number.
-                        </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label">Email Address</label>
-                        <div class="input-group-custom">
-                            <i class="bi bi-envelope"></i>
-                            <input type="email" class="form-control" name="email" placeholder="username@gmail.com"
-                                required>
-                        </div>
-                        <div class="invalid-feedback">Please enter a valid email address.</div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label">Password</label>
-                        <div class="input-group-custom">
-                            <i class="bi bi-lock"></i>
-                            <input type="password" class="form-control" name="password"
-                                placeholder="Enter your password" required>
-                        </div>
-                        <div class="invalid-feedback">Password is required.</div>
-                    </div>
-
-                    <button type="submit" class="btn-auth-primary w-100 mt-2">Create My Account</button>
+                    <button type="submit" class="btn-auth-primary w-100">Create My Account</button>
 
                     <div class="auth-divider">
                         <span>or Sign Up with</span>
                     </div>
 
-                    <a href="../googleAuth/google-login.php" class="btn-google-auth w-100"
-                        style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;">
-                        <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" alt="Google Logo"
-                            style="width: 20px;">
+                    <a href="../googleAuth/google-login.php?portal=resident&amp;mode=signup" class="btn-google-auth w-100">
+                        <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" alt="Google Logo">
                         Continue with Google
                     </a>
+
+                    <!-- reCAPTCHA modal: opens after the fields are valid. It sits INSIDE the form so the
+                         captcha token is submitted together with the fields. -->
+                    <div class="captcha-modal" id="captchaModal" data-sitekey="<?= htmlspecialchars($siteKey) ?>"
+                        role="dialog" aria-modal="true" aria-labelledby="captchaTitle" aria-hidden="true">
+                        <div class="captcha-card">
+                            <div class="captcha-icon"><i class="bi bi-shield-check"></i></div>
+                            <h3 id="captchaTitle">Quick security check</h3>
+                            <p>Please confirm you're not a robot to continue.</p>
+                            <div class="captcha-widget" id="captchaBox"></div>
+                            <div class="captcha-msg" id="captchaMsg" role="alert"></div>
+                            <button type="button" class="captcha-cancel" id="captchaCancel">Cancel</button>
+                        </div>
+                    </div>
                 </form>
 
-                <div class="login-redirect mt-4 text-center">
-                    Already have an account? <a href="login-resident-portal.php" class="fw-bold"
-                        style="text-decoration:none; color:var(--brand-blue);">Sign In</a>
+                <div class="login-redirect">
+                    Already have an account? <a href="login-resident-portal.php" class="fw-bold">Sign In</a>
                 </div>
             </div>
         </section>
     </main>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const contactInput = document.getElementById('contactNumber');
-            const forms = document.querySelectorAll('.needs-validation');
-
-            // 1. Force numeric input only for the contact field
+        // Contact number: digits only
+        const contactInput = document.getElementById('contactNumber');
+        if (contactInput) {
             contactInput.addEventListener('input', (e) => {
                 e.target.value = e.target.value.replace(/\D/g, '');
             });
-
-            // 2. Handle Form Validation
-            Array.from(forms).forEach(form => {
-                form.addEventListener('submit', event => {
-
-                    if (contactInput.value.length > 0 && !contactInput.value.startsWith('09')) {
-                        contactInput.setCustomValidity('Invalid');
-                    } else if (contactInput.value.length !== 11) {
-                        contactInput.setCustomValidity('Invalid');
-                    } else {
-                        contactInput.setCustomValidity('');
-                    }
-
-                    if (!form.checkValidity()) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                    }
-
-                    form.classList.add('was-validated');
-                }, false);
-            });
-        });
+        }
     </script>
+    <script src="../assets/js/password-toggle.js"></script>
+    <script src="../assets/js/auth-captcha-modal.js"></script>
+    <script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>
 </body>
 
 </html>

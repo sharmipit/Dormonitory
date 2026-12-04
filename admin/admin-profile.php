@@ -55,65 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Profile | Dormonitory</title>
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
-    <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css">
-    <link rel="stylesheet" href="/Dormonitory/assets/css/profile-styles.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <style>
-        .signout-modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.5);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-        }
-
-        .modal-header-flex {
-            display: flex;
-            align-items: flex-start;
-            gap: 15px;
-            margin-bottom: 10px;
-        }
-
-        .modal-icon-box {
-            background: #3030b6;
-            width: 45px;
-            height: 45px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .modal-icon-box i {
-            font-size: 1.4rem;
-            color: #FFFFFF;
-        }
-
-        .modal-title-group {
-            padding-top: 2px;
-        }
-
-        .modal-title-group h3 {
-            margin: 0;
-            line-height: 1.2;
-            font-weight: 700;
-            color: #1a1a3d;
-        }
-
-        .modal-sub-text {
-            font-size: 0.9rem;
-            color: #666;
-            margin: 0;
-            line-height: 1.1;
-            margin-top: 4px;
-        }
-    </style>
+  <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/admin/admin-profile.css" />
 </head>
 
 <body class="admin-body">

@@ -1,25 +1,67 @@
 <?php
 session_start();
-require '../config/db.php';
+require __DIR__ . '/../config/db.php';
+
+const MAX_ATTEMPTS = 5;            // wrong guesses allowed per code
+const NEW_PASSWORD_WINDOW = 600;   // after a correct code, 10 minutes to choose a new password
+
+// Nobody asked for a code in this session -> start at the beginning
+if (empty($_SESSION['reset_email'])) {
+    header('Location: forgot-password.php');
+    exit;
+}
+
+/** Drops the current attempt but keeps the email so the forgot-password form is pre-filled. */
+function restart_reset(string $message): void
+{
+    unset($_SESSION['reset_table'], $_SESSION['reset_expires'], $_SESSION['reset_attempts'], $_SESSION['reset_verified']);
+    $_SESSION['error'] = $message;
+    header('Location: forgot-password.php');
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $entered_code = $_POST['code'];
-    $email = $_SESSION['email'];
-    $table = $_SESSION['table'];
-
-    $stmt = $pdo->prepare("SELECT * FROM {$table} WHERE email = ? AND reset_code = ?");
-    $stmt->execute([$email, $entered_code]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if ($user) {
-        $_SESSION['verified'] = true;
-        header('Location: new-password.php');
-        exit();
-    } else {
-        $_SESSION['error'] = "Invalid or expired code.";
-        header('Location: reset-confirmation.php');
-        exit();
+    if (time() > (int) ($_SESSION['reset_expires'] ?? 0)) {
+        restart_reset('That code has expired. Please request a new one.');
     }
+
+    // Count every guess: a 6-digit code must not be brute-forceable
+    $_SESSION['reset_attempts'] = (int) ($_SESSION['reset_attempts'] ?? 0) + 1;
+    if ($_SESSION['reset_attempts'] > MAX_ATTEMPTS) {
+        restart_reset('Too many incorrect attempts. Please request a new code.');
+    }
+
+    $code = trim((string) ($_POST['code'] ?? ''));
+    $table = $_SESSION['reset_table'] ?? null;
+    $valid = false;
+
+    if (preg_match('/^\d{6}$/', $code) && in_array($table, ['resident', 'admin'], true)) {
+        try {
+            $stmt = $pdo->prepare("SELECT 1 FROM {$table} WHERE email = ? AND reset_code = ? LIMIT 1");
+            $stmt->execute([$_SESSION['reset_email'], $code]);
+            $valid = (bool) $stmt->fetchColumn();
+        } catch (PDOException $e) {
+            error_log('Reset confirmation DB error: ' . $e->getMessage());
+            $_SESSION['error'] = 'Something went wrong on our side. Please try again.';
+            header('Location: reset-confirmation.php');
+            exit;
+        }
+    }
+
+    if ($valid) {
+        $_SESSION['reset_verified'] = true;
+        $_SESSION['reset_attempts'] = 0;
+        $_SESSION['reset_expires'] = time() + NEW_PASSWORD_WINDOW;
+        header('Location: new-password.php');
+        exit;
+    }
+
+    $left = MAX_ATTEMPTS - $_SESSION['reset_attempts'];
+    $_SESSION['error'] = $left > 0
+        ? "Invalid or expired code. {$left} attempt(s) left."
+        : 'Invalid or expired code. Please request a new one.';
+    header('Location: reset-confirmation.php');
+    exit;
 }
 ?>
 
@@ -33,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../assets/css/auth-styles.css" />
+    <link rel="stylesheet" href="../assets/css/auth/reset-confirmation.css" />
 </head>
 
 <body>
@@ -59,36 +101,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <div class="login-box">
                 <h2 class="auth-title">Enter Verification Code</h2>
-                <p class="auth-subtitle mb-5">Verify your number with the 6-digit code we just sent via email. The code
+                <p class="auth-subtitle">Verify your account with the 6-digit code we just sent via email. The code
                     expires in 5 minutes.</p>
+
+                <?php if (isset($_SESSION['success'])): ?>
+                    <div class="alert alert-success text-center">
+                        <?= htmlspecialchars($_SESSION['success']);
+                        unset($_SESSION['success']); ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (isset($_SESSION['error'])): ?>
                     <div class="alert alert-danger text-center">
-                        <?= $_SESSION['error'];
+                        <?= htmlspecialchars($_SESSION['error']);
                         unset($_SESSION['error']); ?>
                     </div>
                 <?php endif; ?>
 
                 <form action="reset-confirmation.php" method="POST" class="needs-validation" id="otp-form" novalidate>
                     <input type="hidden" name="code" id="full-code">
-                    <div class="otp-container mb-4">
-                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric">
-                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric">
-                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric">
-                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric">
-                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric">
-                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric">
+                    <div class="otp-container mb-3">
+                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric" aria-label="Digit 2">
+                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric" aria-label="Digit 3">
+                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric" aria-label="Digit 4">
+                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric" aria-label="Digit 5">
+                        <input type="text" class="otp-input" maxlength="1" pattern="\d*" required inputmode="numeric" aria-label="Digit 6">
                     </div>
 
-                    <p class="resend-text mb-3">
-                        Didn’t received the code? <a href="forgot-password.php" class="forgot-link">Resend</a>
+                    <p class="resend-text mb-2">
+                        Didn’t receive the code? <a href="forgot-password.php" class="forgot-link">Resend</a>
                     </p>
 
-                    <div id="otp-error" class="invalid-feedback text-center mb-4">
-                        Please enter the complete 6-digit verification code.
+                    <div id="otp-error" class="invalid-feedback text-center mb-3">
+                        Enter all 6 digits.
                     </div>
 
-                    <button type="submit" class="btn-auth-primary w-100 py-3">
+                    <button type="submit" class="btn-auth-primary w-100">
                         Verify
                     </button>
                 </form>
@@ -128,11 +177,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         inputs[index - 1].focus();
                     }
                 });
+
+                // Pasting the whole code fills every box
+                input.addEventListener('paste', (e) => {
+                    const digits = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, inputs.length);
+                    if (!digits) return;
+                    e.preventDefault();
+                    digits.split('').forEach((d, i) => { inputs[i].value = d; inputs[i].classList.remove('is-invalid'); });
+                    inputs[Math.min(digits.length, inputs.length - 1)].focus();
+                    if (digits.length === inputs.length) errorMsg.style.display = 'none';
+                });
             });
 
             // 2. Form Submission Validation
             form.addEventListener('submit', (event) => {
-                const inputs = document.querySelectorAll('.otp-input');
                 const hiddenInput = document.getElementById('full-code');
 
                 let combinedCode = "";

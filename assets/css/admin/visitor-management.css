@@ -1,0 +1,44 @@
+/* Visitor log
+   Loaded only by admin/visitor-management.php. Shell (sidebar/navbar) styles live in sidebar-navbar-styles.css. */
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root { --bg-page:#f0f1f8; --bg-card:#fff; --bg-button:#f4f5fb; --accent:#3030b6; --accent-light:#e8e9f8; --text-primary:#3e4755; --text-secondary:#9e9a9a; --shadow-card:0 2px 12px rgba(60,65,168,.07); --shadow-btn:0 2px 8px rgba(60,65,168,.2); --radius-card:16px; --radius-btn:12px; --font-main:"Inter",sans-serif; }
+body { font-family:var(--font-main); background:var(--bg-page); min-height:100vh; color:var(--text-primary); }
+.card { background:var(--bg-card); border-radius:20px; padding:20px; margin-top:20px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.top-bar { display:flex; justify-content:space-between; margin-bottom:20px; }
+.search { display:flex; align-items:center; background:#f1f2f6; padding:10px 15px; border-radius:30px; width:300px; max-width:100%; }
+.search input { border:none; outline:none; background:transparent; margin-left:10px; width:100%; font-family:var(--font-main); font-size:.95rem; color:var(--text-primary); }
+table { width:100%; border-collapse:collapse; table-layout:fixed; }
+thead { text-align:left; color:var(--text-primary); font-size:.85rem; }
+thead th { padding:15px 10px; font-size:1rem; font-weight:700; }
+tbody tr { border-top:1px solid #eee; }
+tbody td { padding:18px 10px; vertical-align:middle; }
+.user { display:flex; align-items:center; gap:10px; min-width:0; }
+.user-info { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.user-info small { display:block; color:var(--text-secondary); font-size:.75rem; }
+.avatar { width:40px; height:40px; border-radius:10px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1.25rem; }
+.footer { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:20px; color:#6b7280; }
+.ann-pagination { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.page-btn { width:32px; height:32px; border-radius:8px; border:none; background:#f4f5fb; color:var(--text-primary); font-size:13px; font-weight:500; cursor:pointer; transition:background .15s, color .15s; display:flex; align-items:center; justify-content:center; font-family:var(--font-main); }
+.page-btn:hover { background:#e8e9f8; color:var(--accent); }
+.page-btn.active { background:var(--accent); color:#fff; box-shadow:var(--shadow-btn); }
+.page-nav { padding:0 10px; height:32px; border-radius:8px; border:1.5px solid #e8e9f8; background:#fff; color:var(--text-primary); font-size:13px; font-weight:500; cursor:pointer; transition:border-color .15s; display:flex; align-items:center; font-family:var(--font-main); }
+.page-nav:hover { border-color:var(--accent); color:var(--accent); }
+.page-nav:disabled { opacity:.4; cursor:default; }
+.page-nav:disabled:hover { border-color:#e8e9f8; color:var(--text-primary); }
+html { font-size:16px; }
+.visitor-table { table-layout:fixed; width:100%; }
+.visitor-table th, .visitor-table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.visitor-table th:nth-child(1), .visitor-table td:nth-child(1) { width:22%; }
+.visitor-table th:nth-child(2), .visitor-table td:nth-child(2) { width:26%; }
+.visitor-table th:nth-child(3), .visitor-table td:nth-child(3) { width:26%; }
+.visitor-table th:nth-child(4), .visitor-table td:nth-child(4) { width:26%; }
+.visitor-table th:nth-child(n+2), .visitor-table td:nth-child(n+2) { text-align:center; }
+@media (max-width:1100px) { table { min-width:760px; } }
+@media (max-width:768px) {
+  html { font-size:14px; }
+  .main { padding:15px; }
+  .top-bar { flex-direction:column; gap:15px; align-items:stretch; }
+  .search { width:100%; }
+  .footer { flex-direction:column; gap:20px; text-align:center; }
+  .ann-pagination { justify-content:center; width:100%; }
+}

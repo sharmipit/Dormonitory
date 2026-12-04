@@ -3,59 +3,75 @@
 session_start();
 
 require_once __DIR__ . '/../vendor/autoload.php';
-$dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../');
-$dotenv->load();
+Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 require '../config/db.php';
+require '../config/recaptcha.php';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+const LOGIN_PAGE = 'login-management-access.php';
 
-    //reCAPTCHA verification
-    $recaptchaSecret = $_ENV['RECAPTCHA_SECRET_KEY'];
-    $recaptchaResponse = $_POST['g-recaptcha-response'];
+function back_with_error(string $message): void
+{
+    $_SESSION['error'] = $message;
+    header('Location: ' . LOGIN_PAGE);
+    exit;
+}
 
-    $verify = file_get_contents("https://www.google.com/recaptcha/api/siteverify?secret={$recaptchaSecret}&response={$recaptchaResponse}");
-    $captchaSuccess = json_decode($verify);
+// Only accept form posts
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: ' . LOGIN_PAGE);
+    exit;
+}
 
-    if (!$captchaSuccess->success) {
-        $_SESSION['error'] = "Captcha Verification Failed. Try Again.";
-        header('Location: login-management-access.php');
-        exit;
-    }
+// reCAPTCHA verification
+if (!verify_recaptcha($_POST['g-recaptcha-response'] ?? null, $_ENV['RECAPTCHA_SECRET_KEY'] ?? '')) {
+    back_with_error('Captcha verification failed. Please try again.');
+}
 
-    $email = trim($_POST['email']);
-    $password = $_POST['password'];
+$email = strtolower(trim((string) ($_POST['email'] ?? '')));
+$password = (string) ($_POST['password'] ?? '');
 
-    if (empty($email) || empty($password)) {
-        $_SESSION['error'] = "Please fill in all fields.";
-        header('Location: login-management-access.php');
-        exit;
-    }
+if ($email === '' || $password === '') {
+    back_with_error('Please fill in all fields.');
+}
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    back_with_error('Please enter a valid email address.');
+}
 
-    // Find admin by email
-    $stmt = $pdo->prepare("SELECT * FROM admin WHERE email = ?");
+try {
+    $stmt = $pdo->prepare('SELECT admin_id, email, first_name, pass FROM admin WHERE email = ? LIMIT 1');
     $stmt->execute([$email]);
     $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Management login DB error: ' . $e->getMessage());
+    back_with_error('Something went wrong on our side. Please try again.');
+}
 
-    if (!$admin) {
-        $_SESSION['error'] = "Email doesn't exist.";
-        header('Location: login-management-access.php');
-        exit;
-    }
+if (!$admin) {
+    password_verify($password, password_hash('timing-padding', PASSWORD_DEFAULT));
+    back_with_error('Invalid email or password.');
+}
 
-    // Verify password against 'pass' column
-    if (password_verify($password, $admin['pass'])) {
-        $_SESSION['loggedin'] = true;
-        $_SESSION['admin_id'] = $admin['admin_id'];
-        $_SESSION['email'] = $admin['email'];
-        $_SESSION['firstname'] = $admin['first_name'];
+if (!password_verify($password, $admin['pass'])) {
+    back_with_error('Invalid email or password.');
+}
 
-        header('Location: ../admin/dashboard.php');
-        exit;
-    } else {
-        $_SESSION['error'] = "Invalid email or password.";
-        header('Location: login-management-access.php');
-        exit;
+if (password_needs_rehash($admin['pass'], PASSWORD_DEFAULT)) {
+    try {
+        $pdo->prepare('UPDATE admin SET pass = ? WHERE admin_id = ?')
+            ->execute([password_hash($password, PASSWORD_DEFAULT), $admin['admin_id']]);
+    } catch (PDOException $e) {
+        error_log('Rehash failed: ' . $e->getMessage());
     }
 }
-?>
+
+session_regenerate_id(true);
+$_SESSION = [
+    'loggedin'  => true,
+    'admin_id'  => $admin['admin_id'],
+    'email'     => $admin['email'],
+    'firstname' => $admin['first_name'],
+];
+
+header('Location: ../admin/dashboard.php');
+exit;

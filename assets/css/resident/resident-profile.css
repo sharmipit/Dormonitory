@@ -1,58 +1,38 @@
-/* Resident profile
-   Loaded only by resident/resident-profile.php. Shell (sidebar/navbar) styles live in sidebar-navbar-styles.css. */
-*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-:root { --primary-blue:#3030b6; --text-dark:#1e293b; --text-muted:#64748b; --text-grey-data:#475569; --bg-light:#f8fafc; --topbar-height:70px; --sidebar-width:260px; }
-body { font-family:"Inter",sans-serif; background:#f0f1f8; color:#3030b6; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-.main-content { min-height:100vh; background:var(--bg-light); margin-left:var(--sidebar-width); padding-top:var(--topbar-height); display:flex; flex-direction:column; transition:all .3s ease-in-out; }
-body.sidebar-closed .main-content { margin-left:0; }
-.profile-container { flex-grow:1; padding:40px 20px; display:flex; justify-content:center; align-items:flex-start; width:100%; }
+/* Resident profile
+   Loaded only by resident/resident-profile.php. Shell (sidebar/navbar) styles live in sidebar-navbar-styles.css;
+   modals live in components.css. The page uses the shared .layout > .main frame, so its scrollbar
+   sits inside the page exactly like every other page. */
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root { --primary-blue:#3030b6; --text-dark:#1e293b; --text-muted:#64748b; --text-grey-data:#475569; }
+body { font-family:"Inter",sans-serif; background:#f0f1f8; color:var(--text-dark); }
+button, input, select, textarea { font-family:inherit; }
+
+.profile-container { display:flex; justify-content:center; align-items:flex-start; width:100%; }
 .profile-card { background:#fff; width:100%; max-width:800px; border-radius:24px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.05); border:1px solid #f1f5f9; transition:max-width .3s ease; }
 body.sidebar-closed .profile-card { max-width:900px; }
 .profile-cover { height:140px; background:linear-gradient(135deg,#3030b6 0%,#4e4eff 100%); }
 .profile-content { padding:0 40px 40px; position:relative; text-align:center; }
 .profile-avatar-wrapper { margin-top:-85px; margin-bottom:20px; }
 .profile-avatar-big { width:180px; height:180px; border-radius:40px; border:3.5px solid #fff; object-fit:cover; box-shadow:0 8px 20px rgba(0,0,0,.1); }
-.profile-info-header h2 { color:var(--text-dark); overflow-wrap:anywhere; }
+.profile-info-header h2 { font-weight:800; color:#1a1a3d; margin-bottom:5px; overflow-wrap:anywhere; }
 .status-badge { display:inline-block; background:#eef2ff; color:#3030b6; padding:6px 16px; border-radius:50px; font-size:.75rem; font-weight:700; margin-top:12px; }
 .info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:24px; text-align:left; margin-top:20px; padding-top:30px; border-top:1px solid #f1f5f9; }
 .info-group.full-width { grid-column:1 / -1; }
 .info-group label { color:var(--text-muted); font-weight:600; font-size:.9rem; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
 .info-group label i { color:var(--text-muted); font-size:1.1rem; }
 .info-group p { font-size:16px; color:var(--text-grey-data); font-weight:500; padding:14px 18px; background:#f8fafc; border:1px solid #f1f5f9; border-radius:12px; margin:0; overflow-wrap:anywhere; }
-.edit-btn { background:var(--primary-blue); color:#fff; border:none; padding:16px 60px; border-radius:14px; font-size:16px; font-weight:600; cursor:pointer; transition:all .2s ease; display:flex; align-items:center; justify-content:center; gap:12px; margin:40px auto 0; min-width:240px; }
+.edit-btn { background:var(--primary-blue); color:#fff; border:none; padding:16px 60px; border-radius:14px; font-family:inherit; font-size:16px; font-weight:600; cursor:pointer; transition:all .2s ease; display:flex; align-items:center; justify-content:center; gap:12px; margin:40px auto 0; min-width:240px; }
 .edit-btn:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(48,48,182,.25); }
 
-/* Edit / confirm modals */
-.signout-modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); justify-content:center; align-items:center; z-index:1000; padding:16px; }
-.signout-modal-content { background:#fff; padding:48px 40px; border-radius:28px; text-align:center; width:450px; max-width:100%; max-height:92dvh; overflow-y:auto; box-shadow:0 25px 50px -12px rgba(0,0,0,.25); }
-.signout-modal-content h3 { font-size:24px; font-weight:700; color:#1e293b; margin:20px 0 12px; }
-.signout-modal-content p { font-size:16px; color:#64748b; line-height:1.6; margin-bottom:32px; }
-.modal-header-flex { display:flex; align-items:flex-start; gap:15px; margin-bottom:10px; }
-.modal-icon-box { background:#3030b6; width:45px; height:45px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-.modal-icon-box i { font-size:1.4rem; color:#fff; }
-.modal-title-group { padding-top:2px; }
-.modal-title-group h3 { margin:0; line-height:1.2; font-weight:700; color:#1a1a3d; font-size:1.2rem; }
-.modal-sub-text { font-size:.9rem; color:#666; margin:0; line-height:1.1; margin-top:4px; }
-.signout-modal-content .info-group label { margin-bottom:6px; }
-.modal-input:focus { outline:none; border-color:#3030b6 !important; }
-.modal-actions { display:flex; gap:16px; }
-.modal-btn { display:flex; align-items:center; justify-content:center; gap:14px; padding:18px; border-radius:14px; text-decoration:none; font-size:16px; font-weight:600; transition:all .2s ease; border:none; cursor:pointer; width:100%; }
-.confirm-btn { background:#dc2626; color:#fff !important; }
-.confirm-btn:hover { transform:translateY(-2px); }
-.cancel-btn { background:#f1f5f9; color:#475569 !important; }
-.cancel-btn:hover { background:#e2e8f0; }
-
-@media (max-width:900px) { .main-content { margin-left:0; } }
 @media (max-width:600px) {
-  .profile-container { padding:24px 12px; }
+  .main { padding:16px 12px; }
   .profile-content { padding:0 22px 30px; }
-  .signout-modal-content { padding:28px 22px; }
 }
 @media (max-width:480px) {
   .profile-avatar-big { width:140px; height:140px; border-radius:32px; }
   .profile-avatar-wrapper { margin-top:-70px; }
   .profile-content { padding:0 20px 30px; }
   .edit-btn { width:100%; min-width:0; padding:16px 24px; }
-  .modal-actions { flex-direction:column-reverse; gap:10px; }
 }

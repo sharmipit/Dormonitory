@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/../vendor/autoload.php';
 
-session_start();
+session_start(); // default session: holds the OAuth state and one-time form messages
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/session.php';
 Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 // What google-login.php remembered about this attempt
@@ -93,9 +94,12 @@ if (!$account) {
     google_fail("No $who account found for this Google email. Please sign up first.", $errorPage);
 }
 
-// Success: fresh session, then go to the right dashboard
-session_regenerate_id(true);
+// Success: clear leftover form messages, then open the portal's own session with a fresh id.
+// Each portal has its own cookie, so a signed-in user of the other portal is not affected.
+unset($_SESSION['error'], $_SESSION['success'], $_SESSION['old']);
 if ($portal === 'management') {
+    dorm_session('admin');
+    session_regenerate_id(true);
     $_SESSION = [
         'loggedin'  => true,
         'admin_id'  => $account['id'],
@@ -104,6 +108,8 @@ if ($portal === 'management') {
     ];
     header('Location: ../admin/dashboard.php');
 } else {
+    dorm_session('resident');
+    session_regenerate_id(true);
     $_SESSION = [
         'loggedin'  => true,
         'id'        => $account['id'],

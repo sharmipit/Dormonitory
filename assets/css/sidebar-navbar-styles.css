@@ -1,4 +1,5 @@
-/* Sidebar and Navbar Styles */
+/* Sidebar and Navbar Styles
+   The sign-out dialog now uses the shared modal styles in components.css. */
 
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
@@ -7,6 +8,7 @@
 #sidebar-navbar, #sidebar-navbar *, #sidebar-navbar *::before, #sidebar-navbar *::after { box-sizing:border-box; margin:0; padding:0; }
 #sidebar-navbar { font-family:"Inter",sans-serif; }
 
+/* Every page scrolls inside .main, so the scrollbar always sits inside the page area (below the navbar) */
 .main { position:fixed; top:var(--shell-navbar-h); left:var(--shell-w); right:0; bottom:0; overflow-y:auto; padding:32px; transition:left var(--shell-t); }
 body.sidebar-closed .main { left:0; }
 
@@ -57,18 +59,6 @@ body.sidebar-closed #sidebar-navbar .navbar { left:0; width:100%; }
 #sidebar-navbar .btn-signout { background:transparent; color:#dc2626 !important; }
 #sidebar-navbar .btn-signout:hover { background:#fff5f5; color:#b91c1c !important; }
 
-/* Sign-out confirmation modal */
-#sidebar-navbar .signout-modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.6); backdrop-filter:blur(4px); display:none; justify-content:center; align-items:center; z-index:2000; padding:16px; }
-#sidebar-navbar .signout-modal-content { background:#fff; padding:48px 40px; border-radius:28px; text-align:center; width:450px; max-width:100%; box-shadow:0 25px 50px -12px rgba(0,0,0,.25); }
-#sidebar-navbar .signout-modal-content h3 { font-size:24px; font-weight:700; color:#1e293b; margin:20px 0 12px; }
-#sidebar-navbar .signout-modal-content p { font-size:16px; color:#64748b; line-height:1.6; margin-bottom:32px; }
-#sidebar-navbar .modal-actions { display:flex; gap:16px; }
-#sidebar-navbar .modal-actions .modal-btn { justify-content:center; padding:18px; font-size:16px; margin-bottom:0; }
-#sidebar-navbar .confirm-btn { background:#dc2626; color:#fff !important; }
-#sidebar-navbar .confirm-btn:hover { background:#b91c1c; transform:translateY(-2px); }
-#sidebar-navbar .cancel-btn { background:#f1f5f9; color:#475569 !important; }
-#sidebar-navbar .cancel-btn:hover { background:#e2e8f0; }
-
 /* Responsiveness */
 @media (max-width:900px) {
   .main { left:0; }
@@ -79,7 +69,4 @@ body.sidebar-closed #sidebar-navbar .navbar { left:0; width:100%; }
 }
 @media (max-width:480px) {
   #sidebar-navbar .navbar-title { font-size:17px; }
-  #sidebar-navbar .signout-modal-content { padding:32px 22px; }
-  #sidebar-navbar .signout-modal-content h3 { font-size:20px; }
-  #sidebar-navbar .modal-actions { flex-direction:column; gap:10px; }
 }

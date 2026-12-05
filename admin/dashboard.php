@@ -1,12 +1,7 @@
 <?php
-session_start();
+require_once '../config/session.php';
+require_admin(); // redirects to the management login when nobody is signed in
 include('../config/db.php');
-
-// Redirect to login if not authenticated
-if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true || !isset($_SESSION['admin_id'])) {
-  header("Location: /Dormonitory/auth/login-management-access.php");
-  exit();
-}
 
 // Fetch admin name
 $stmt = $pdo->prepare("SELECT first_name, last_name FROM admin WHERE admin_id = ?");
@@ -14,16 +9,17 @@ $stmt->execute([$_SESSION['admin_id']]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 $fullname = $user ? $user['first_name'] . ' ' . $user['last_name'] : 'Admin';
 
-// ── STAT 1: Total residents ───────────────────────────────────────────────────
-$stmt = $pdo->query("SELECT COUNT(*) FROM resident");
-$totalResidents = (int) $stmt->fetchColumn();
+// Archived residents are not counted. If the archive column cannot be created, count everyone instead of crashing.
+require_once '../config/schema.php';
+$activeOnly = ensure_archive_column($pdo) ? ' AND archived_at IS NULL' : '';
+
+// ── STAT 1: Total residents (archived residents are not counted) ──────────────
+$totalResidents = (int) $pdo->query("SELECT COUNT(*) FROM resident WHERE 1=1" . $activeOnly)->fetchColumn();
 
 // ── STAT 2: Occupancy % ───────────────────────────────────────────────────────
-$stmt = $pdo->query("SELECT SUM(max_capacity) FROM room");
-$totalCapacity = (int) $stmt->fetchColumn();
-
-$stmt = $pdo->query("SELECT COUNT(*) FROM resident WHERE room_id IS NOT NULL");
-$totalAssigned = (int) $stmt->fetchColumn();
+// Archiving frees a resident's room, so archived residents never hold a bed here
+$totalCapacity = (int) $pdo->query("SELECT SUM(max_capacity) FROM room")->fetchColumn();
+$totalAssigned = (int) $pdo->query("SELECT COUNT(*) FROM resident WHERE room_id IS NOT NULL" . $activeOnly)->fetchColumn();
 
 // Calculate occupancy percentage; default to 0 if no capacity exists
 $occupancyPct = $totalCapacity > 0
@@ -81,7 +77,8 @@ foreach ($rawTrend as $row) {
 }
 unset($point);
 
-// Encode trend data for use in Chart.js
+// Nothing logged in the last 7 days -> show an empty state instead of a flat chart
+$hasTrend = array_sum(array_column($trendData, 'ins')) + array_sum(array_column($trendData, 'outs')) > 0;
 $trendJson = json_encode($trendData);
 
 // ── Live Traffic: 5 latest resident movements ─────────────────────────────────
@@ -108,7 +105,10 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
   <title>Dashboard | Dormonitory</title>
   <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/admin/dashboard.css" />
 </head>
 
@@ -116,7 +116,7 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
   <!-- Sidebar and navbar injected here via JS -->
   <div id="sidebar-navbar"></div>
 
-  <div class="layout">
+  <div class="layout pg-dash">
     <div class="main">
 
       <!-- Greeting card with admin name -->
@@ -131,7 +131,7 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <div class="actions-grid">
           <a href="resident-management.php" class="quick-action-link">
             <button class="action-btn">
-              <div class="icon-placeholder"><i class="bi bi-person"></i></div>
+              <div class="icon-placeholder"><i class="bi bi-person-fill"></i></div>
               Manage Residents
             </button>
           </a>
@@ -148,7 +148,7 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
             </button>
           </a>
           <!-- Opens the report generation modal -->
-          <button class="action-btn" onclick="openReportModal()">
+          <button class="action-btn" type="button" onclick="DM.open('reportModal')">
             <div class="icon-placeholder"><i class="bi bi-file-earmark-text"></i></div>
             Generate Report
           </button>
@@ -230,7 +230,15 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
             </div>
           </div>
           <div class="chart-wrap">
-            <canvas id="occupancyChart"></canvas>
+            <?php if ($hasTrend): ?>
+              <canvas id="occupancyChart"></canvas>
+            <?php else: ?>
+              <div class="dm-empty is-fill">
+                <div class="dm-empty-icon"><i class="bi bi-graph-up"></i></div>
+                <strong>No movement yet</strong>
+                <p>Entries and exits from the last 7 days will appear here.</p>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
 
@@ -243,9 +251,11 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
           <div class="traffic-list">
             <?php if (empty($liveTraffic)): ?>
-              <p style="color:var(--text-secondary);font-size:0.85rem;text-align:center;padding:12px 0;">
-                No movement logs yet.
-              </p>
+              <div class="dm-empty is-compact">
+                <div class="dm-empty-icon"><i class="bi bi-door-closed"></i></div>
+                <strong>No movement logs yet</strong>
+                <p>Resident entries and exits will show up here as they happen.</p>
+              </div>
             <?php else: ?>
               <?php foreach ($liveTraffic as $entry): ?>
                 <?php
@@ -256,9 +266,7 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 $badgeText = strtoupper($type);
                 ?>
                 <div class="traffic-item">
-                  <div class="person-avatar">
-                    <i class="bi bi-person-fill" style="color:white"></i>
-                  </div>
+                  <div class="ui-avatar"><i class="bi bi-person-fill"></i></div>
                   <div class="person-info">
                     <div class="person-name"><?= $name ?></div>
                     <div class="person-meta"><?= $time ?></div>
@@ -275,160 +283,148 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 
   <!-- REPORT MODAL -->
-  <div class="modal-overlay" id="reportModal">
-    <div class="modal-box">
-      <h2>
-        <i class="bi bi-file-earmark-text" style="color:var(--accent);margin-right:8px;"></i>
-        Generate Report
-      </h2>
-      <form method="GET" action="/Dormonitory/admin/generate-report.php">
-        <label>Report Type</label>
-        <select name="type" required>
-          <option value="">— Select Report —</option>
-          <option value="daily">Daily Report</option>
-          <option value="weekly">Weekly Report</option>
-          <option value="monthly">Monthly Report</option>
-          <option value="yearly">Yearly Report</option>
-        </select>
-        <div class="modal-actions">
-          <button type="button" class="btn-cancel" onclick="closeModal('reportModal')">Cancel</button>
-          <button type="submit" class="btn-save">Generate</button>
+  <div class="dm-overlay" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle" aria-hidden="true">
+    <div class="dm-modal">
+      <div class="dm-scroll">
+        <div class="dm-head">
+          <div class="dm-badge"><i class="bi bi-file-earmark-text"></i></div>
+          <div>
+            <h3 class="dm-title" id="reportTitle">Generate Report</h3>
+            <p class="dm-sub">Download a PDF of resident and visitor activity</p>
+          </div>
+          <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
         </div>
-      </form>
+        <form method="GET" action="/Dormonitory/admin/generate-report.php">
+          <div class="dm-field">
+            <label for="reportType">Report Type</label>
+            <select name="type" id="reportType" class="ui-select" data-placeholder required data-dm-focus>
+              <option value="">— Select Report —</option>
+              <option value="daily">Daily Report</option>
+              <option value="weekly">Weekly Report</option>
+              <option value="monthly">Monthly Report</option>
+              <option value="yearly">Yearly Report</option>
+            </select>
+          </div>
+          <div class="dm-actions">
+            <button type="button" class="dm-btn is-ghost" data-dm-close>Cancel</button>
+            <button type="submit" class="dm-btn is-primary">Generate</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/Dormonitory/assets/js/modals.js"></script>
+  <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script>
     // Pass PHP trend data to JS
     const trendData = <?= $trendJson ?>;
+    const chartCanvas = document.getElementById('occupancyChart');
 
-    // Initialize the 7-day ins/outs line chart
-    const ctx = document.getElementById('occupancyChart').getContext('2d');
+    // Initialize the 7-day ins/outs line chart (only when there is data to draw)
+    if (chartCanvas) {
+      const ctx = chartCanvas.getContext('2d');
 
-    // Create modern gradients for the reveal effect
-    const insGradient = ctx.createLinearGradient(0, 0, 0, 400);
-    insGradient.addColorStop(0, 'rgba(70, 70, 214, 0.3)');
-    insGradient.addColorStop(1, 'rgba(70, 70, 214, 0)');
+      // Create modern gradients for the reveal effect
+      const insGradient = ctx.createLinearGradient(0, 0, 0, 400);
+      insGradient.addColorStop(0, 'rgba(70, 70, 214, 0.3)');
+      insGradient.addColorStop(1, 'rgba(70, 70, 214, 0)');
 
-    const outsGradient = ctx.createLinearGradient(0, 0, 0, 400);
-    outsGradient.addColorStop(0, 'rgba(229, 83, 83, 0.25)');
-    outsGradient.addColorStop(1, 'rgba(229, 83, 83, 0)');
+      const outsGradient = ctx.createLinearGradient(0, 0, 0, 400);
+      outsGradient.addColorStop(0, 'rgba(229, 83, 83, 0.25)');
+      outsGradient.addColorStop(1, 'rgba(229, 83, 83, 0)');
 
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: trendData.map(d => d.label),
-        datasets: [
-          {
-            // VVV The Fix: Adding spaces before the text to create a gap VVV
-            label: '     Entries',
-            data: trendData.map(d => d.ins),
-            fill: true,
-            backgroundColor: insGradient,
-            borderColor: '#4646d6',
-            borderWidth: 3,
-            tension: 0.45,
-            pointRadius: 4,
-            pointHoverRadius: 7,
-            pointBackgroundColor: '#fff',
-            pointBorderWidth: 3,
-          },
-          {
-
-            label: '     Exits',
-            data: trendData.map(d => d.outs),
-            fill: true,
-            backgroundColor: outsGradient,
-            borderColor: '#e55353',
-            borderWidth: 3,
-            tension: 0.45,
-            pointRadius: 4,
-            pointHoverRadius: 7,
-            pointBackgroundColor: '#fff',
-            pointBorderWidth: 3,
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-          mode: 'index',
-          intersect: false,
-        },
-        plugins: {
-          legend: {
-            position: 'top',
-            align: 'end',
-            labels: {
-              boxWidth: 8,
-              padding: 30,
-              usePointStyle: true,
-              pointStyle: 'circle',
-              font: { family: 'Inter', size: 12, weight: '600' }
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: trendData.map(d => d.label),
+          datasets: [
+            {
+              label: '     Entries',
+              data: trendData.map(d => d.ins),
+              fill: true,
+              backgroundColor: insGradient,
+              borderColor: '#4646d6',
+              borderWidth: 3,
+              tension: 0.45,
+              pointRadius: 4,
+              pointHoverRadius: 7,
+              pointBackgroundColor: '#fff',
+              pointBorderWidth: 3,
+            },
+            {
+              label: '     Exits',
+              data: trendData.map(d => d.outs),
+              fill: true,
+              backgroundColor: outsGradient,
+              borderColor: '#e55353',
+              borderWidth: 3,
+              tension: 0.45,
+              pointRadius: 4,
+              pointHoverRadius: 7,
+              pointBackgroundColor: '#fff',
+              pointBorderWidth: 3,
             }
-          },
-          tooltip: {
-            backgroundColor: '#1e1e2d',
-            titleColor: '#ffffff',
-            titleFont: { family: 'Inter', size: 14, weight: 'bold' },
-            bodyFont: { family: 'Inter', size: 13 },
-            bodySpacing: 8,
-            padding: 15,
-            cornerRadius: 12,
-            displayColors: true,
-            usePointStyle: true,
-            borderColor: 'rgba(255,255,255,0.1)',
-            borderWidth: 1,
-            callbacks: {
-              label: function (context) {
-                let label = (context.dataset.label || '').trim();
-                if (label) { label += ': '; }
-                label += context.parsed.y + ' residents';
-                return label;
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'end',
+              labels: {
+                boxWidth: 8,
+                padding: 30,
+                usePointStyle: true,
+                pointStyle: 'circle',
+                font: { family: 'Inter', size: 12, weight: '600' }
+              }
+            },
+            tooltip: {
+              backgroundColor: '#1e1e2d',
+              titleColor: '#ffffff',
+              titleFont: { family: 'Inter', size: 14, weight: 'bold' },
+              bodyFont: { family: 'Inter', size: 13 },
+              bodySpacing: 8,
+              padding: 15,
+              cornerRadius: 12,
+              displayColors: true,
+              usePointStyle: true,
+              borderColor: 'rgba(255,255,255,0.1)',
+              borderWidth: 1,
+              callbacks: {
+                label: function (context) {
+                  let label = (context.dataset.label || '').trim();
+                  if (label) { label += ': '; }
+                  label += context.parsed.y + ' residents';
+                  return label;
+                }
               }
             }
-          }
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: '#94a3b8', font: { family: 'Inter' } }
           },
-          y: {
-            beginAtZero: true,
-            grid: { color: 'rgba(0,0,0,0.03)', drawBorder: false },
-            ticks: {
-              color: '#94a3b8',
-              stepSize: 1,
-              font: { family: 'Inter' }
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#94a3b8', font: { family: 'Inter' } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(0,0,0,0.03)', drawBorder: false },
+              ticks: { color: '#94a3b8', stepSize: 1, font: { family: 'Inter' } }
             }
           }
         }
-      }
-    });
-
-    // Modal Control Functions
-    function openReportModal() {
-      document.getElementById('reportModal').classList.add('active');
-    }
-
-    function closeModal(id) {
-      document.getElementById(id).classList.remove('active');
-    }
-
-    // Modal behavior setup
-    document.addEventListener("DOMContentLoaded", function () {
-      document.querySelectorAll('.modal-overlay').forEach(modal => {
-        modal.addEventListener('click', function (e) {
-          if (e.target === this) this.classList.remove('active');
-        });
       });
-    });
+    }
 
-    // Auto-refresh every 30s for live traffic update
-    setTimeout(() => location.reload(), 30000);
+    // Auto-refresh every 30s for live traffic, but never while a dialog or dropdown is open
+    setInterval(() => {
+      if (!document.querySelector('.dm-overlay.open') && !document.querySelector('.ui-sel-menu:not([hidden])')) location.reload();
+    }, 30000);
   </script>
 
   <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>

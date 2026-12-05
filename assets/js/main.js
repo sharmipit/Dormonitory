@@ -1,116 +1,124 @@
-//RESIDENT HOME PAGE
+// RESIDENT HOME PAGE
+// Uses the shared modal helper (modals.js): DM.open / DM.close, [data-dm-close].
 
 document.addEventListener("DOMContentLoaded", () => {
-  const modal = document.getElementById("universalModal");
+  const MODAL_ID = "universalModal";
   const container = document.getElementById("modalContainer");
+  const $ = (id) => document.getElementById(id);
 
-  const announcementBtns = document.querySelectorAll(".announcement-btn");
-  announcementBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const template = document.getElementById("announcementTemplate");
-      container.innerHTML = "";
-      container.appendChild(template.content.cloneNode(true));
-
-      document.getElementById("modalTitle").innerText = btn.dataset.title;
-      document.getElementById("modalDescription").innerText =
-        btn.dataset.content;
-      document.getElementById("modalImg").src = btn.dataset.img;
-      document.getElementById("modalCategory").innerText = btn.dataset.category;
-      document.getElementById("modalDate").innerText = btn.dataset.date;
-
-      modal.style.display = "flex";
-      document.body.style.overflow = "hidden";
-    });
-  });
-
-  function openViewAll() {
-    const template = document.getElementById("viewAllTemplate");
-    container.innerHTML = "";
-    container.appendChild(template.content.cloneNode(true));
-
-    const listBody = container.querySelector("#fullActivityList");
-    document
-      .querySelectorAll(".activities-card .activity-item")
-      .forEach((item) => {
-        const clone = item.cloneNode(true);
-
-        clone.querySelector(".read-more").onclick = () =>
-          openActivityDetail(item);
-        listBody.appendChild(clone);
-      });
-
-    modal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+  // Replace the dialog content with a cloned <template>
+  function render(templateId) {
+    container.replaceChildren($(templateId).content.cloneNode(true));
   }
 
-  function openActivityDetail(originalItem) {
-    const template = document.getElementById("activityDetailTemplate");
-    container.innerHTML = "";
-    container.appendChild(template.content.cloneNode(true));
+  /* ---------- Announcements ---------- */
+  document.querySelectorAll(".announcement-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      render("announcementTemplate");
+      $("modalTitle").textContent = btn.dataset.title;
+      $("modalDescription").textContent = btn.dataset.content;
+      $("modalImg").src = btn.dataset.img;
+      $("modalCategory").textContent = btn.dataset.category;
+      $("modalDate").textContent = btn.dataset.date;
+      DM.open(MODAL_ID);
+    });
+  });
+  // The whole card is clickable, not just "Read More"
+  document.querySelectorAll(".announcement-item").forEach((card) => {
+    card.addEventListener("click", () => card.querySelector(".announcement-btn")?.click());
+  });
 
-    const title = originalItem.querySelector("h3").innerText;
+  /* ---------- Announcement filters + empty state ---------- */
+  const filterButtons = document.querySelectorAll(".btn-filter");
+  const announcementItems = document.querySelectorAll(".announcement-item");
+  const announcementGrid = document.querySelector(".announcement-grid");
+  const announcementEmpty = $("announcementEmpty");
 
-    const fullContentElement = originalItem.querySelector(".full-text");
-    const contentToShow = fullContentElement
-      ? fullContentElement.innerText
-      : originalItem.querySelector("p").innerText;
+  filterButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      filterButtons.forEach((b) => b.classList.remove("active"));
+      button.classList.add("active");
 
-    const isGuestPass = title.toLowerCase().includes("guest");
-    const labels = container.querySelectorAll(".info-row span");
-    if (isGuestPass && labels.length >= 3) {
-      labels[0].innerText = "Guest Name";
-      labels[1].innerText = "Validity";
-      labels[2].innerText = "Access Level";
-    } else if (labels.length >= 3) {
-      labels[0].innerText = "Device";
-      labels[1].innerText = "Method";
-      labels[2].innerText = "Status";
+      const filterValue = button.textContent.trim().toUpperCase();
+      let visible = 0;
+      announcementItems.forEach((item) => {
+        const show = filterValue === "ALL" || item.dataset.category === filterValue;
+        item.style.display = show ? "" : "none";
+        if (show) visible++;
+      });
+      announcementGrid.hidden = visible === 0;
+      announcementEmpty.hidden = visible !== 0;
+    });
+  });
+  if (announcementItems.length === 0) {
+    announcementGrid.hidden = true;
+    announcementEmpty.hidden = false;
+  }
+
+  /* ---------- Activities ---------- */
+  const activityItems = document.querySelectorAll(".activities-card .activity-item");
+  if (activityItems.length === 0) $("activityEmpty").hidden = false;
+
+  function emptyState(icon, title, text) {
+    const box = document.createElement("div");
+    box.className = "dm-empty is-compact";
+    box.innerHTML = `<div class="dm-empty-icon"><i class="bi ${icon}"></i></div><strong>${title}</strong><p>${text}</p>`;
+    return box;
+  }
+
+  function openViewAll() {
+    render("viewAllTemplate");
+    const listBody = $("fullActivityList");
+
+    if (activityItems.length === 0) {
+      listBody.appendChild(emptyState("bi-clock-history", "No activity yet", "Your entries, exits and guest passes will appear here."));
+    } else {
+      activityItems.forEach((item) => {
+        const clone = item.cloneNode(true);
+        clone.addEventListener("click", () => openActivityDetail(item, true));
+        listBody.appendChild(clone);
+      });
     }
+    DM.open(MODAL_ID);
+  }
 
-    document.getElementById("detailTitle").innerText = title;
-    document.getElementById("detailFullDescription").innerText = contentToShow;
-    document.getElementById("detailTime").innerText =
-      originalItem.querySelector(".time").innerText;
-    document.getElementById("detailIcon").innerHTML =
-      originalItem.querySelector(".icon-box").innerHTML;
+  function openActivityDetail(item, fromList) {
+    render("activityDetailTemplate");
 
-    document.getElementById("detailLocation").innerText =
-      originalItem.dataset.location || "Unknown";
-    document.getElementById("detailDevice").innerText =
-      originalItem.dataset.device || "N/A";
-    document.getElementById("detailMethod").innerText =
-      originalItem.dataset.method || "N/A";
-    document.getElementById("detailStatus").innerText =
-      originalItem.dataset.status || "Authorized";
+    const title = item.querySelector("h3").textContent.trim();
+    const fullEl = item.querySelector(".full-text");
+    const text = (fullEl ? fullEl.textContent : item.querySelector("p").textContent).replace(/\s+/g, " ").trim();
 
-    const backBtn = document.getElementById("backToActivities");
-    if (backBtn) backBtn.onclick = openViewAll;
+    // The guest-pass row stores different things in the same data-* fields, so relabel them
+    const labels = container.querySelectorAll(".dm-row dt");
+    const names = title.toLowerCase().includes("guest")
+      ? ["Guest Name", "Validity", "Access Level"]
+      : ["Device", "Method", "Status"];
+    names.forEach((n, i) => { if (labels[i]) labels[i].textContent = n; });
 
-    modal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    $("detailTitle").textContent = title;
+    $("detailFullDescription").textContent = text;
+    $("detailTime").textContent = item.querySelector(".time").textContent;
+    $("detailIcon").replaceChildren(...[...item.querySelector(".icon-box").childNodes].map((n) => n.cloneNode(true)));
+    $("detailLocation").textContent = item.dataset.location || "Unknown";
+    $("detailDevice").textContent = item.dataset.device || "N/A";
+    $("detailMethod").textContent = item.dataset.method || "N/A";
+    $("detailStatus").textContent = item.dataset.status || "Authorized";
+
+    const back = $("backToActivities");
+    back.hidden = !fromList;
+    back.onclick = openViewAll;
+
+    DM.open(MODAL_ID);
   }
 
   const viewAllBtn = document.querySelector(".view-all");
-  if (viewAllBtn)
+  if (viewAllBtn) {
     viewAllBtn.addEventListener("click", (e) => {
       e.preventDefault();
       openViewAll();
     });
-
-  document.querySelectorAll(".activity-btn").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      const item = e.target.closest(".activity-item");
-      openActivityDetail(item);
-    });
-  });
+  }
+  activityItems.forEach((item) => item.addEventListener("click", () => openActivityDetail(item, false)));
 });
-
-function closeUniversalModal() {
-  document.getElementById("universalModal").style.display = "none";
-  document.body.style.overflow = "auto";
-}
-
-window.onclick = (e) => {
-  const modal = document.getElementById("universalModal");
-  if (e.target === modal) closeUniversalModal();
-};

@@ -1,0 +1,61 @@
+/* Shared UI
+   Loaded by every admin/resident page that has a table, a dropdown or status badges.
+   Every class here starts with "ui-" so nothing can collide with page styles, components.css or the shell.
+   Font: Inter (the <link> to Google Fonts sits in each page's <head>). */
+
+body { font-family: "Inter", system-ui, sans-serif; }
+button, input, select, textarea { font-family: inherit; }
+
+/* ───────── Pagination footer: "Showing X of Y"  ·  [Back]  Page N  [Next] ─────────
+   Pages only decide the spacing around it (margin/padding); the design lives here. */
+.ui-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ui-count { font-size: .875rem; font-weight: 500; color: #8f9bb3; }
+.ui-pager { display: flex; align-items: center; gap: 10px; }
+.ui-pg-label { min-width: 64px; text-align: center; font-size: .875rem; font-weight: 600; color: #1b2559; }
+.ui-pg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border: 1.5px solid #e8e9f8; border-radius: 12px; background: #fff; color: #1b2559; font-size: .875rem; font-weight: 600; line-height: 1; cursor: pointer; transition: border-color .15s, color .15s; }
+.ui-pg-btn:hover:not(:disabled) { border-color: #3030b6; color: #3030b6; }
+.ui-pg-btn:focus-visible { outline: 2px solid #3030b6; outline-offset: 2px; }
+.ui-pg-btn:disabled { opacity: .4; cursor: default; }
+@media (max-width: 600px) {
+  .ui-foot { flex-direction: column; text-align: center; gap: 14px; }
+}
+
+/* ───────── Person avatar (same single, filled person icon everywhere) ───────── */
+.ui-avatar { width: 42px; height: 42px; border-radius: 10px; background: #3030b6; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.15rem; }
+
+/* ───────── Status badges ───────── */
+.ui-badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 20px; font-size: .75rem; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.ui-badge.is-ok { background: #dcfce7; color: #16a34a; }
+.ui-badge.is-bad { background: #fee2e2; color: #dc2626; }
+.ui-badge.is-muted { background: #eef0f5; color: #6b7280; }
+.ui-badge.is-info { background: #eef2ff; color: #3030b6; }
+
+/* ───────── Dropdown (select.ui-select is upgraded by dm-select.js) ───────── */
+.ui-sel { position: relative; display: block; width: 100%; }
+.ui-sel--filter { display: inline-block; width: auto; min-width: 190px; }
+.ui-sel-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+.ui-sel-btn { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; height: 46px; padding: 0 14px 0 16px; border: 1.5px solid #e8e9f8; border-radius: 12px; background: #f8faff; color: #1b2559; font-size: .92rem; font-weight: 500; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.ui-sel-btn:hover { border-color: #b9bdf0; }
+.ui-sel-btn:focus-visible, .ui-sel.is-open .ui-sel-btn { outline: none; border-color: #3030b6; background: #fff; box-shadow: 0 0 0 4px rgba(48, 48, 182, .1); }
+.ui-sel-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ui-sel-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-sel-btn.is-placeholder .ui-sel-label { color: #8f9bb3; }
+/* The arrow sits in a small round chip with breathing room, never against the edge */
+.ui-sel-icon { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 2px; border-radius: 50%; background: #eef0ff; color: #3030b6; font-size: .7rem; flex-shrink: 0; transition: transform .2s ease, background .15s; }
+.ui-sel.is-open .ui-sel-icon { transform: rotate(180deg); background: #3030b6; color: #fff; }
+
+.ui-sel--filter .ui-sel-btn { height: 42px; border-radius: 50px; padding: 0 10px 0 20px; background: #f4f5fb; font-size: .875rem; font-weight: 600; }
+.ui-sel--filter .ui-sel-btn:focus-visible, .ui-sel--filter.is-open .ui-sel-btn { background: #fff; }
+
+/* The list is appended to <body> so no card or dialog can clip it */
+.ui-sel-menu { position: fixed; z-index: 100000; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: 280px; overflow-y: auto; padding: 6px; background: #fff; border: 1px solid #e8e9f8; border-radius: 14px; box-shadow: 0 16px 40px rgba(30, 30, 80, .18), 0 2px 6px rgba(30, 30, 80, .06); font-family: "Inter", system-ui, sans-serif; animation: ui-sel-in .14s ease-out; }
+.ui-sel-menu[hidden] { display: none; }
+@keyframes ui-sel-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ui-sel-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; font-size: .9rem; font-weight: 500; color: #3e4755; cursor: pointer; transition: background .12s, color .12s; }
+.ui-sel-opt + .ui-sel-opt { margin-top: 2px; }
+.ui-sel-opt:hover, .ui-sel-opt.is-active { background: #f1f2ff; color: #3030b6; }
+.ui-sel-opt.is-selected { background: #e8e9f8; color: #3030b6; font-weight: 600; }
+.ui-sel-opt.is-disabled { background: transparent; color: #8f9bb3; opacity: .55; cursor: not-allowed; }
+.ui-sel-opt i { font-size: 1rem; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .ui-sel-menu { animation: none; } .ui-sel-icon { transition: none; } }

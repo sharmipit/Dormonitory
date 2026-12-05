@@ -1,14 +1,13 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../config/session.php';
+dorm_session('admin');
 
-$display_name = $_SESSION['firstname'] ?? "Admin User";
+$display_name = $_SESSION['firstname'] ?? 'Admin User';
 ?>
 
 <div class="navbar" id="navbar">
   <div class="navbar-left">
-    <button class="hamburger" id="hamburger">
+    <button class="hamburger" id="hamburger" aria-label="Toggle sidebar">
       <span></span>
       <span></span>
       <span></span>
@@ -34,13 +33,13 @@ $display_name = $_SESSION['firstname'] ?? "Admin User";
         My Profile
       </a>
 
-      <a href="#" class="modal-btn btn-signout" onclick="showSignOutModal(); return false;">
+      <a href="#" class="modal-btn btn-signout">
         <i class="bi bi-box-arrow-right"></i>
         Sign Out
       </a>
     </div>
   </div>
-</div><!-- /.navbar (this closing tag was missing, which pulled the sidebar inside the navbar) -->
+</div>
 
 <aside class="sidebar" id="sidebar">
   <div class="brand">
@@ -50,45 +49,36 @@ $display_name = $_SESSION['firstname'] ?? "Admin User";
 
   <nav>
     <ul>
-
       <li>
         <a href="/Dormonitory/admin/dashboard.php">
           <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
         </a>
       </li>
-
       <li>
         <a href="/Dormonitory/admin/admin-profile.php">
           <i class="bi bi-person"></i><span>My Profile</span>
         </a>
       </li>
-
       <li>
         <a href="/Dormonitory/admin/resident-management.php">
           <i class="bi bi-people"></i><span>Residents</span>
         </a>
       </li>
-
-      <!-- Visitor Log -->
       <li>
         <a href="/Dormonitory/admin/visitor-management.php">
           <i class="bi bi-person-badge"></i><span>Visitor Log</span>
         </a>
       </li>
-
       <li>
         <a href="/Dormonitory/admin/room-management.php">
           <i class="bi bi-door-open"></i><span>Rooms</span>
         </a>
       </li>
-
-      <!-- Announcements -->
       <li>
         <a href="/Dormonitory/admin/announcements.php">
           <i class="bi bi-megaphone"></i><span>Announcements</span>
         </a>
       </li>
-
       <li>
         <a href="/Dormonitory/admin/security-center.php">
           <i class="bi bi-shield-exclamation"></i><span>Security Center</span>
@@ -99,31 +89,25 @@ $display_name = $_SESSION['firstname'] ?? "Admin User";
 
   <div class="sidebar-bottom">
     <div class="divider-bottom"></div>
-    <a href="#" class="signout-btn" onclick="showSignOutModal(); return false;">
+    <a href="#" class="signout-btn">
       <i class="bi bi-box-arrow-right"></i>
       <span>Sign Out</span>
     </a>
   </div>
 </aside>
 
-<div class="signout-modal-overlay" id="signout-modal">
-  <div class="signout-modal-content">
-    <i class="bi bi-exclamation-circle" style="font-size: 40px; color: #dc2626;"></i>
-    <h3>Confirm Sign Out</h3>
-    <p>Are you sure you want to sign out of your account?</p>
-    <div class="modal-actions">
-      <button class="modal-btn cancel-btn" id="cancel-signout">Cancel</button>
-      <!-- logout.php really ends the session, then sends the user to the landing page -->
-      <a href="/Dormonitory/auth/logout.php" class="modal-btn confirm-btn">Sign Out</a>
+<!-- Sign-out confirmation. sidebar-navbar.js moves it to <body> so the shell's CSS reset cannot touch it.
+     logout.php?portal=admin ends only the admin session, then returns to the landing page. -->
+<div class="dm-overlay" id="signout-modal" role="alertdialog" aria-modal="true" aria-labelledby="signout-title" aria-hidden="true">
+  <div class="dm-modal">
+    <div class="dm-scroll dm-center">
+      <div class="dm-badge is-bad"><i class="bi bi-box-arrow-right"></i></div>
+      <h3 class="dm-title" id="signout-title">Confirm Sign Out</h3>
+      <p class="dm-text">Are you sure you want to sign out of your account?</p>
+      <div class="dm-actions">
+        <button type="button" class="dm-btn is-ghost" id="cancel-signout" data-dm-close>Cancel</button>
+        <a href="/Dormonitory/auth/logout.php?portal=admin" class="dm-btn is-danger">Sign Out</a>
+      </div>
     </div>
   </div>
 </div>
-
-<script>
-  function showSignOutModal() {
-    document.getElementById('signout-modal').style.display = 'flex';
-  }
-  document.getElementById('cancel-signout').addEventListener('click', function () {
-    document.getElementById('signout-modal').style.display = 'none';
-  });
-</script>

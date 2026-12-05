@@ -1,12 +1,13 @@
 <?php
 
-session_start();
+session_start(); // default session: only carries one-time form messages
 
 require_once __DIR__ . '/../vendor/autoload.php';
 Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 require '../config/db.php';
 require '../config/recaptcha.php';
+require_once '../config/session.php';
 
 const LOGIN_PAGE = 'login-resident-portal.php';
 
@@ -68,7 +69,10 @@ if (password_needs_rehash($resident['pass'], PASSWORD_DEFAULT)) {
     }
 }
 
-// New session id + clean slate (prevents session fixation and admin/resident session mix-ups)
+// Clear leftover form messages, then switch to the resident session (its own cookie, so a
+// signed-in admin in the same browser is not affected). New id = no session fixation.
+unset($_SESSION['error'], $_SESSION['success'], $_SESSION['old']);
+dorm_session('resident');
 session_regenerate_id(true);
 $_SESSION = [
     'loggedin'  => true,

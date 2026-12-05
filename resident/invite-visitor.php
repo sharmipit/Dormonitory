@@ -1,12 +1,8 @@
 <?php
-session_start();
+require_once '../config/session.php';
+require_resident();
 include('../config/db.php');
 require_once '../config/qr.php';
-
-if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true || !isset($_SESSION['id'])) {
-    header('Location: ../auth/login-resident-portal.php');
-    exit();
-}
 
 // The resident's latest pass (valid or expired), with the seconds left computed by MySQL
 $activePass = null;
@@ -44,15 +40,17 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="../assets/css/sidebar-navbar-styles.css" />
+    <link rel="stylesheet" href="../assets/css/components.css" />
+    <link rel="stylesheet" href="../assets/css/shared-ui.css" />
     <link rel="stylesheet" href="../assets/css/resident/invite-visitor.css" />
 </head>
 
 <body>
     <div id="sidebar-navbar"></div>
-    <div class="layout">
+    <div class="layout pg-invite">
         <div class="main">
             <div class="page-grid">
 
@@ -112,15 +110,15 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                     </div>
 
                     <div class="tx-list" id="txList" aria-live="polite">
-                        <div class="tx-empty"><i class="bi bi-hourglass-split"></i>Loading...</div>
+                        <div class="dm-empty is-compact"><div class="dm-empty-icon"><i class="bi bi-hourglass-split"></i></div><strong>Loading...</strong></div>
                     </div>
 
-                    <div class="tx-foot">
-                        <span class="tx-count" id="txCount"></span>
-                        <div class="pager">
-                            <button type="button" id="txPrev" disabled><i class="bi bi-chevron-left"></i> Back</button>
-                            <span id="txPage">Page 1</span>
-                            <button type="button" id="txNext" disabled>Next <i class="bi bi-chevron-right"></i></button>
+                    <div class="ui-foot">
+                        <span class="ui-count" id="txCount">Showing 0 of 0</span>
+                        <div class="ui-pager">
+                            <button type="button" class="ui-pg-btn" id="txPrev" disabled><i class="bi bi-chevron-left"></i> Back</button>
+                            <span class="ui-pg-label" id="txPage">Page 1</span>
+                            <button type="button" class="ui-pg-btn" id="txNext" disabled>Next <i class="bi bi-chevron-right"></i></button>
                         </div>
                     </div>
                 </section>
@@ -130,39 +128,44 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
     </div>
 
     <!-- Visitor details -->
-    <div class="modal-overlay" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-hidden="true">
-        <div class="modal-card">
-            <div class="modal-scroll">
-            <div class="modal-top">
-                <div class="icon-box"><i class="bi bi-person-fill"></i></div>
-                <div>
-                    <h3 id="detailTitle">Visitor</h3>
-                    <p id="detailSub"></p>
+    <div class="dm-overlay" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-hidden="true">
+        <div class="dm-modal">
+            <div class="dm-scroll">
+                <div class="dm-head">
+                    <div class="dm-badge"><i class="bi bi-person-fill"></i></div>
+                    <div>
+                        <h3 class="dm-title" id="detailTitle">Visitor</h3>
+                        <p class="dm-sub" id="detailSub"></p>
+                    </div>
+                    <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
                 </div>
-                <button type="button" class="modal-x" id="detailX" aria-label="Close">&times;</button>
-            </div>
-            <div class="detail-qr" id="detailQr" hidden>
-                <div class="qr-frame" id="detailQrFrame"></div>
-                <small id="detailQrNote"></small>
-            </div>
-            <dl class="detail-rows" id="detailRows"></dl>
-            <button type="button" class="modal-close-btn" id="detailClose">Close</button>
+                <div class="detail-qr" id="detailQr" hidden>
+                    <div class="qr-frame" id="detailQrFrame"></div>
+                    <small id="detailQrNote"></small>
+                </div>
+                <dl class="dm-rows" id="detailRows"></dl>
+                <div class="dm-actions">
+                    <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Success / error notice -->
-    <div class="modal-overlay" id="noticeModal" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-hidden="true">
-        <div class="modal-card notice-card">
-            <div class="modal-scroll">
-            <i class="bi notice-icon ok bi-check-circle-fill" id="noticeIcon"></i>
-            <h3 id="noticeTitle"></h3>
-            <p id="noticeText"></p>
-            <button type="button" class="modal-close-btn" id="noticeClose">Close</button>
+    <div class="dm-overlay" id="noticeModal" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-hidden="true">
+        <div class="dm-modal">
+            <div class="dm-scroll dm-center">
+                <div class="dm-badge is-ok" id="noticeBadge"><i class="bi bi-check-circle-fill" id="noticeIcon"></i></div>
+                <h3 class="dm-title" id="noticeTitle"></h3>
+                <p class="dm-text" id="noticeText"></p>
+                <div class="dm-actions">
+                    <button type="button" class="dm-btn is-primary" id="noticeClose" data-dm-close>Close</button>
+                </div>
             </div>
         </div>
     </div>
 
+    <script src="../assets/js/modals.js"></script>
     <script src="../assets/js/sidebar-navbar.js"></script>
     <script>
         (() => {
@@ -177,39 +180,21 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
             };
             const pad = (n) => String(n).padStart(2, '0');
 
-            /* ---------- Modals (shared helpers) ---------- */
-            let lastFocus = null;
-            function openModal(modal, focusEl) {
-                lastFocus = document.activeElement;
-                modal.classList.add('open');
-                modal.setAttribute('aria-hidden', 'false');
-                // Always start at the top: focusing a button below the fold would otherwise scroll the card down
-                const card = modal.querySelector('.modal-scroll');
-                if (card) card.scrollTop = 0;
-                if (focusEl) focusEl.focus({ preventScroll: true });
-            }
-            function closeModal(modal) {
-                modal.classList.remove('open');
-                modal.setAttribute('aria-hidden', 'true');
-                if (lastFocus && lastFocus.focus) lastFocus.focus();
-            }
             const detailModal = $('detailModal');
             const noticeModal = $('noticeModal');
-            [detailModal, noticeModal].forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModal(m); }));
-            $('detailClose').addEventListener('click', () => closeModal(detailModal));
-            $('detailX').addEventListener('click', () => closeModal(detailModal));
-            $('noticeClose').addEventListener('click', () => closeModal(noticeModal));
-            document.addEventListener('keydown', (e) => {
-                if (e.key !== 'Escape') return;
-                [detailModal, noticeModal].forEach((m) => { if (m.classList.contains('open')) closeModal(m); });
-            });
 
             function notice(ok, title, text) {
-                const icon = $('noticeIcon');
-                icon.className = 'bi notice-icon ' + (ok ? 'ok bi-check-circle-fill' : 'bad bi-exclamation-triangle-fill');
+                $('noticeBadge').className = 'dm-badge ' + (ok ? 'is-ok' : 'is-bad');
+                $('noticeIcon').className = 'bi ' + (ok ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill');
                 $('noticeTitle').textContent = title;
                 $('noticeText').textContent = text;
-                openModal(noticeModal, $('noticeClose'));
+                DM.open(noticeModal, $('noticeClose'));
+            }
+
+            /* ---------- Status badge (same look everywhere) ---------- */
+            const STATE_TONE = { Active: 'is-ok', Expired: 'is-muted' };
+            function statusBadge(state) {
+                return el('span', 'ui-badge ' + (STATE_TONE[state] || 'is-muted'), state);
             }
 
             /* ---------- QR + countdown ---------- */
@@ -314,10 +299,14 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
             let page = 1;
             let totalPages = 1;
 
-            function emptyState(icon, text) {
-                const box = el('div', 'tx-empty');
-                box.appendChild(el('i', 'bi ' + icon));
-                box.appendChild(document.createTextNode(text));
+            // Shared empty state (same markup as components.css)
+            function emptyState(icon, title, text) {
+                const box = el('div', 'dm-empty is-compact');
+                const ic = el('div', 'dm-empty-icon');
+                ic.appendChild(el('i', 'bi ' + icon));
+                box.appendChild(ic);
+                box.appendChild(el('strong', '', title));
+                if (text) box.appendChild(el('p', '', text));
                 return box;
             }
 
@@ -332,7 +321,7 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                 text.appendChild(el('strong', '', item.name));
                 text.appendChild(el('small', '', `${item.date} \u2022 ${item.time}`));
 
-                b.append(icon, text, el('span', 'badge ' + item.state.toLowerCase(), item.state.toUpperCase()), el('i', 'bi bi-chevron-right tx-chevron'));
+                b.append(icon, text, statusBadge(item.state), el('i', 'bi bi-chevron-right tx-chevron'));
                 b.addEventListener('click', () => openDetail(item));
                 return b;
             }
@@ -343,12 +332,12 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                 list.replaceChildren();
 
                 if (!data.items.length) {
-                    list.appendChild(emptyState('bi-people', 'No visitor history yet.'));
+                    list.appendChild(emptyState('bi-people', 'No visitors yet', 'Passes you create for your guests will be listed here.'));
                 } else {
                     data.items.forEach((item) => list.appendChild(row(item)));
                 }
 
-                countEl.textContent = data.total ? `${data.items.length} out of ${data.total}` : '';
+                countEl.textContent = `Showing ${data.items.length} of ${data.total}`;
                 pageEl.textContent = `Page ${page}`;
                 prev.disabled = page <= 1;
                 next.disabled = page >= totalPages;
@@ -361,7 +350,7 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                     if (!res.ok || !data.success) throw new Error(data.message);
                     render(data);
                 } catch (err) {
-                    list.replaceChildren(emptyState('bi-exclamation-triangle', 'Could not load visitors.'));
+                    list.replaceChildren(emptyState('bi-exclamation-triangle', 'Could not load visitors', 'Please refresh the page and try again.'));
                     prev.disabled = next.disabled = true;
                 }
             }
@@ -372,10 +361,15 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
 
             /* ---------- Visitor details ---------- */
             const rows = $('detailRows');
+
+            // value can be text or an element (the status badge)
             function addRow(label, value) {
-                const r = el('div', 'detail-row');
+                const r = el('div', 'dm-row');
                 r.appendChild(el('dt', '', label));
-                r.appendChild(el('dd', '', value || '\u2014'));
+                const dd = el('dd');
+                if (value instanceof Node) dd.appendChild(value);
+                else dd.textContent = value || '\u2014';
+                r.appendChild(dd);
                 rows.appendChild(r);
             }
 
@@ -385,7 +379,6 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
 
                 // The pass QR is always shown; it is greyed out once the pass has expired
                 const expired = item.state === 'Expired';
-                const qrBox = $('detailQr');
                 const qrFrame = $('detailQrFrame');
                 qrFrame.className = 'qr-frame' + (expired ? ' expired' : '');
                 qrFrame.replaceChildren();
@@ -396,7 +389,7 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                 $('detailQrNote').textContent = expired
                     ? 'This pass is no longer valid.'
                     : `Valid for about ${Math.max(1, Math.ceil(item.remaining / 60))} more min`;
-                qrBox.hidden = false;
+                $('detailQr').hidden = false;
 
                 rows.replaceChildren();
                 addRow('Visitor', item.name);
@@ -404,9 +397,9 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                 addRow('Visit date', item.visit_date);
                 addRow('Pass created', `${item.date} ${item.time}`);
                 addRow('Valid until', item.valid_until);
-                addRow('Status', item.state);
+                addRow('Status', statusBadge(item.state));
 
-                openModal(detailModal, $('detailClose'));
+                DM.open(detailModal);
             }
 
             /* ---------- Start (after everything above is defined) ---------- */

@@ -1,4 +1,6 @@
 <?php
+require_once '../config/session.php';
+require_admin(); // reports contain resident data: management only (this page used to be open to anyone)
 require '../vendor/autoload.php';
 include('../config/db.php');
 
@@ -6,17 +8,20 @@ date_default_timezone_set('Asia/Manila');
 
 use Dompdf\Dompdf;
 
-// Get report type from URL param; default to 'daily'
+/** HTML-escape helper for everything printed into the PDF */
+function h($v): string
+{
+  return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+}
+
+// Report type from the URL; only known values are accepted, anything else falls back to 'daily'
 $type = $_GET['type'] ?? 'daily';
+if (!in_array($type, ['daily', 'weekly', 'monthly', 'yearly'], true)) {
+  $type = 'daily';
+}
 
 /* ─── DATE FILTERS ───────────────────────────── */
-// Set SQL WHERE clauses based on selected report type
 switch ($type) {
-  case 'daily':
-    $logWhere = "rl.log_time >= CURDATE() AND rl.log_time < CURDATE() + INTERVAL 1 DAY";
-    $visitorWhere = "visit_date >= CURDATE() AND visit_date < CURDATE() + INTERVAL 1 DAY";
-    break;
-
   case 'weekly':
     $logWhere = "YEARWEEK(rl.log_time, 1) = YEARWEEK(CURDATE(), 1)";
     $visitorWhere = "YEARWEEK(visit_date, 1) = YEARWEEK(CURDATE(), 1)";
@@ -32,38 +37,41 @@ switch ($type) {
     $visitorWhere = "YEAR(visit_date) = YEAR(CURDATE())";
     break;
 
-  default:
-    $logWhere = "1";
-    $visitorWhere = "1";
+  default: // daily
+    $logWhere = "rl.log_time >= CURDATE() AND rl.log_time < CURDATE() + INTERVAL 1 DAY";
+    $visitorWhere = "visit_date >= CURDATE() AND visit_date < CURDATE() + INTERVAL 1 DAY";
 }
 
-/* ─── FETCH RESIDENT LOGS ───────────────────── */
-// Get resident movement logs filtered by date range
-$stmt = $pdo->prepare("
-  SELECT r.first_name, r.last_name, rm.room_number, rl.log_type, rl.log_time
-  FROM resident_log rl
-  JOIN resident r ON rl.resident_id = r.resident_id
-  JOIN room rm ON rl.room_id = rm.room_id
-  WHERE $logWhere
-  ORDER BY rl.log_time DESC
-");
-$stmt->execute();
-$logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+try {
+  /* ─── FETCH RESIDENT LOGS ───────────────────── */
+  $stmt = $pdo->prepare("
+    SELECT r.first_name, r.last_name, rm.room_number, rl.log_type, rl.log_time
+    FROM resident_log rl
+    JOIN resident r ON rl.resident_id = r.resident_id
+    JOIN room rm ON rl.room_id = rm.room_id
+    WHERE $logWhere
+    ORDER BY rl.log_time DESC
+  ");
+  $stmt->execute();
+  $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-/* ─── FETCH VISITOR LOGS ───────────────────── */
-// Get visitor logs with their visited resident filtered by date range
-$stmt = $pdo->prepare("
-  SELECT v.visitor_name, r.first_name, r.last_name, v.visit_date
-  FROM visitor_log v
-  JOIN resident r ON v.resident_id = r.resident_id
-  WHERE $visitorWhere
-  ORDER BY v.visit_date DESC
-");
-$stmt->execute();
-$visitors = $stmt->fetchAll(PDO::FETCH_ASSOC);
+  /* ─── FETCH VISITOR LOGS ───────────────────── */
+  $stmt = $pdo->prepare("
+    SELECT v.visitor_name, r.first_name, r.last_name, v.visit_date
+    FROM visitor_log v
+    JOIN resident r ON v.resident_id = r.resident_id
+    WHERE $visitorWhere
+    ORDER BY v.visit_date DESC
+  ");
+  $stmt->execute();
+  $visitors = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $ex) {
+  error_log('Report error: ' . $ex->getMessage());
+  http_response_code(500);
+  die('Could not generate the report right now. Please try again.');
+}
 
 /* ─── SUMMARY CALCULATIONS ─────────────────── */
-// Count totals and tally inside/outside movements
 $totalLogs = count($logs);
 $totalVisitors = count($visitors);
 
@@ -78,7 +86,6 @@ foreach ($logs as $log) {
 }
 
 /* ─── HTML TEMPLATE ────────────────────────── */
-// Build the PDF HTML content — styles, summary, and tables
 $html = "
 <style>
   body {
@@ -142,9 +149,9 @@ $html = "
   }
 </style>
 
-<h1>Dormonitory Report (" . strtoupper($type) . ")</h1>
+<h1>Dormonitory Report (" . h(strtoupper($type)) . ")</h1>
 <div class='meta'>
-  Generated on: " . date("F d, Y h:i A") . "
+  Generated on: " . h(date("F d, Y h:i A")) . "
 </div>
 
 <h3>Summary</h3>
@@ -164,24 +171,22 @@ $html = "
   <th>Time</th>
 </tr>";
 
-// Populate resident activity rows; show fallback if empty
 if (empty($logs)) {
   $html .= "<tr><td colspan='4'>No records found</td></tr>";
 } else {
   foreach ($logs as $log) {
     $time = date("M d, Y h:i A", strtotime($log['log_time']));
     $html .= "<tr>
-      <td>{$log['first_name']} {$log['last_name']}</td>
-      <td>{$log['room_number']}</td>
-      <td>{$log['log_type']}</td>
-      <td>{$time}</td>
+      <td>" . h($log['first_name'] . ' ' . $log['last_name']) . "</td>
+      <td>" . h($log['room_number']) . "</td>
+      <td>" . h($log['log_type']) . "</td>
+      <td>" . h($time) . "</td>
     </tr>";
   }
 }
 
 $html .= "</table>";
 
-// Visitor logs table
 $html .= "
 <h3>Visitor Logs</h3>
 <table>
@@ -191,16 +196,15 @@ $html .= "
   <th>Date</th>
 </tr>";
 
-// Populate visitor rows; show fallback if empty
 if (empty($visitors)) {
   $html .= "<tr><td colspan='3'>No records found</td></tr>";
 } else {
   foreach ($visitors as $v) {
     $date = date("M d, Y", strtotime($v['visit_date']));
     $html .= "<tr>
-      <td>{$v['visitor_name']}</td>
-      <td>{$v['first_name']} {$v['last_name']}</td>
-      <td>{$date}</td>
+      <td>" . h($v['visitor_name']) . "</td>
+      <td>" . h($v['first_name'] . ' ' . $v['last_name']) . "</td>
+      <td>" . h($date) . "</td>
     </tr>";
   }
 }
@@ -213,7 +217,6 @@ $html .= "</table>
 ";
 
 /* ─── GENERATE PDF ─────────────────────────── */
-// Load HTML into Dompdf, render, and stream as downloadable PDF
 $dompdf = new Dompdf();
 $dompdf->loadHtml($html);
 $dompdf->setPaper('A4', 'portrait');

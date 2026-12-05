@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once '../config/session.php';
+dorm_session('resident');
 include('../config/db.php');
 
 header('Content-Type: application/json; charset=utf-8');

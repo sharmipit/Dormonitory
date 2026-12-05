@@ -1,184 +1,241 @@
 <?php
-// ─── DB Connection ───────────────────────────────────────────
-ini_set('display_errors', 1);
+// ─── Guard + DB connection ───────────────────────────────────
+ini_set('display_errors', 0); // never show database details in the browser
+ini_set('log_errors', 1);
 error_reporting(E_ALL);
+require_once '../config/session.php';
+require_admin();
 require_once '../config/db.php';
+require_once '../config/schema.php';
 
+// Adds resident.archived_at the first time this page loads (nothing happens if it already exists)
+$archiveReady = ensure_archive_column($pdo);
 
-// ─── Handle DELETE ───────────────────────────────────────────
-// Removes resident and all related records (logs, QR, visitor logs)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete') {
-  try {
-    $id = (int) $_POST['resident_id'];
-    $pdo->prepare("DELETE FROM resident_log WHERE resident_id = ?")->execute([$id]);
-    $pdo->prepare("DELETE FROM resident_qr WHERE resident_id = ?")->execute([$id]);
-    $pdo->prepare("DELETE FROM visitor_log WHERE resident_id = ?")->execute([$id]);
-    $pdo->prepare("DELETE FROM resident WHERE resident_id = ?")->execute([$id]);
-  } catch (PDOException $e) {
-  }
-  // Redirect back to the same page and search state
-  header("Location: " . $_SERVER['PHP_SELF'] . "?page=" . (int) ($_GET['page'] ?? 1) . "&search=" . urlencode($_GET['search'] ?? ''));
+/** HTML-escape helper */
+function e($v): string
+{
+  return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+}
+
+/** The status filters the list understands (anything else falls back to "active") */
+const STATUS_FILTERS = ['active', 'inside', 'outside', 'archived'];
+
+function current_status_filter(): string
+{
+  $s = (string) ($_GET['status'] ?? 'active');
+  return in_array($s, STATUS_FILTERS, true) ? $s : 'active';
+}
+
+/** Redirect back to the same page + search/filter state */
+function back_to_list(): void
+{
+  $query = http_build_query([
+    'page' => max(1, (int) ($_GET['page'] ?? 1)),
+    'search' => (string) ($_GET['search'] ?? ''),
+    'status' => current_status_filter(),
+  ]);
+  header("Location: " . $_SERVER['PHP_SELF'] . "?" . $query);
   exit;
 }
 
+// ─── Handle ARCHIVE / RESTORE ────────────────────────────────
+// Admins never delete or edit a resident's data. Archiving is reversible:
+// it frees the room, revokes active digital keys and keeps every record and log.
+if ($archiveReady && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['archive', 'restore'], true)) {
+  $id = (int) ($_POST['resident_id'] ?? 0);
+  try {
+    $nameStmt = $pdo->prepare("SELECT first_name, last_name FROM resident WHERE resident_id = ?");
+    $nameStmt->execute([$id]);
+    $who = $nameStmt->fetch(PDO::FETCH_ASSOC);
 
-// ─── Handle EDIT ────────────────────────────────────
-// Validates uniqueness of contact and email, then updates resident info
-$editError = '';
-$editContactError = '';
-$editEmailError = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit') {
-  $id = (int) $_POST['resident_id'];
-  $fname = trim($_POST['first_name']);
-  $lname = trim($_POST['last_name']);
-  $contact = trim($_POST['contact_number']);
-  $email = trim($_POST['email']);
+    $pdo->beginTransaction();
+    if ($_POST['action'] === 'archive') {
+      $pdo->prepare("UPDATE resident SET archived_at = NOW(), room_id = NULL WHERE resident_id = ? AND archived_at IS NULL")
+        ->execute([$id]);
+      $pdo->prepare("UPDATE resident_qr SET status = 'Revoked' WHERE resident_id = ? AND status = 'Active'")
+        ->execute([$id]);
+    } else {
+      $pdo->prepare("UPDATE resident SET archived_at = NULL WHERE resident_id = ? AND archived_at IS NOT NULL")
+        ->execute([$id]);
+    }
+    $pdo->commit();
 
-  // Check if contact number is already used by another resident
-  $contactCheck = $pdo->prepare("SELECT COUNT(*) FROM resident WHERE contact_number = ? AND resident_id != ?");
-  $contactCheck->execute([$contact, $id]);
-  if ((int) $contactCheck->fetchColumn() > 0)
-    $editContactError = 'That contact number is already in use by another resident.';
-
-  // Check if email is already used by another resident
-  $emailCheck = $pdo->prepare("SELECT COUNT(*) FROM resident WHERE email = ? AND resident_id != ?");
-  $emailCheck->execute([$email, $id]);
-  if ((int) $emailCheck->fetchColumn() > 0)
-    $editEmailError = 'That email is already in use by another resident.';
-
-  // Only update and redirect if no validation errors
-  if (!$editContactError && !$editEmailError) {
-    $pdo->prepare("UPDATE resident SET first_name=?, last_name=?, contact_number=?, email=? WHERE resident_id=?")
-      ->execute([$fname, $lname, $contact, $email, $id]);
-    header("Location: " . $_SERVER['PHP_SELF'] . "?page=" . (int) ($_GET['page'] ?? 1) . "&search=" . urlencode($_GET['search'] ?? ''));
-    exit;
+    if ($who) {
+      $_SESSION['res_flash'] = ['type' => $_POST['action'], 'name' => $who['first_name'] . ' ' . $who['last_name']];
+    }
+  } catch (PDOException $ex) {
+    if ($pdo->inTransaction())
+      $pdo->rollBack();
+    error_log('Resident archive error: ' . $ex->getMessage());
   }
-
-  // Partial update: save name even if contact/email failed validation
-  $pdo->prepare("UPDATE resident SET first_name=?, last_name=? WHERE resident_id=?")->execute([$fname, $lname, $id]);
-  $editError = 'true';
+  back_to_list();
 }
 
 // ─── Handle ASSIGN ROOM ──────────────────────────────────────
 // Assigns or unassigns a room to a resident; checks capacity before assigning
 $assignError = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'assign_room') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'assign_room') {
   $id = (int) $_POST['resident_id'];
   $roomId = ($_POST['room_id'] ?? '') === '' ? null : (int) $_POST['room_id'];
 
   try {
-    // Get resident's current room before making changes
-    $currentStmt = $pdo->prepare("SELECT room_id FROM resident WHERE resident_id = ?");
+    $currentStmt = $pdo->prepare("SELECT room_id, archived_at FROM resident WHERE resident_id = ?");
     $currentStmt->execute([$id]);
-    $currentRoom = $currentStmt->fetchColumn();
-    $currentRoomNormalized = ($currentRoom === false || $currentRoom === null) ? null : (int) $currentRoom;
+    $current = $currentStmt->fetch(PDO::FETCH_ASSOC);
 
-    // Check capacity only if assigning a new/different room
-    if ($roomId !== null && $currentRoomNormalized !== $roomId) {
-      $capStmt = $pdo->prepare("
-        SELECT r.max_capacity,
-               COUNT(res.resident_id) AS occupied
-        FROM room r
-        LEFT JOIN resident res ON res.room_id = r.room_id
-        WHERE r.room_id = ?
-        GROUP BY r.room_id
-      ");
-      $capStmt->execute([$roomId]);
-      $capRow = $capStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$current) {
+      $assignError = 'Resident not found.';
+    } elseif ($current['archived_at'] !== null) {
+      $assignError = 'Archived residents cannot be assigned a room. Restore the resident first.';
+    } else {
+      $currentRoomNormalized = $current['room_id'] === null ? null : (int) $current['room_id'];
 
-      if (!$capRow) {
-        $assignError = 'Room not found.';
-      } elseif ((int) $capRow['occupied'] >= (int) $capRow['max_capacity']) {
-        $assignError = 'That room is already at full capacity.';
+      // Check capacity only if assigning a new/different room
+      if ($roomId !== null && $currentRoomNormalized !== $roomId) {
+        $capStmt = $pdo->prepare("
+          SELECT r.max_capacity, COUNT(res.resident_id) AS occupied
+          FROM room r
+          LEFT JOIN resident res ON res.room_id = r.room_id
+          WHERE r.room_id = ?
+          GROUP BY r.room_id
+        ");
+        $capStmt->execute([$roomId]);
+        $capRow = $capStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$capRow) {
+          $assignError = 'Room not found.';
+        } elseif ((int) $capRow['occupied'] >= (int) $capRow['max_capacity']) {
+          $assignError = 'That room is already at full capacity.';
+        }
+      }
+
+      if (!$assignError) {
+        if ($currentRoomNormalized !== $roomId) {
+          $pdo->prepare("UPDATE resident SET room_id = ? WHERE resident_id = ?")->execute([$roomId, $id]);
+        }
+        back_to_list();
       }
     }
-
-    // Update room assignment if no errors and room actually changed
-    if (!$assignError) {
-      if ($currentRoomNormalized !== $roomId) {
-        $pdo->prepare("UPDATE resident SET room_id = ? WHERE resident_id = ?")->execute([$roomId, $id]);
-      }
-
-      header("Location: " . $_SERVER['PHP_SELF'] . "?page=" . (int) ($_GET['page'] ?? 1) . "&search=" . urlencode($_GET['search'] ?? ''));
-      exit;
-    }
-  } catch (PDOException $e) {
-    $assignError = 'Database error: ' . $e->getMessage();
+  } catch (PDOException $ex) {
+    error_log('Assign room error: ' . $ex->getMessage());
+    $assignError = 'Something went wrong while assigning the room. Please try again.';
   }
 }
 
 // ─── Fetch rooms for the assign modal ────────────────────────
-// Loads all rooms with their current occupancy count
 $rooms = [];
 try {
-  $roomStmt = $pdo->query("
+  $rooms = $pdo->query("
     SELECT r.room_id, r.room_number, r.room_type, r.max_capacity,
            COUNT(res.resident_id) AS occupied
     FROM room r
     LEFT JOIN resident res ON res.room_id = r.room_id
     GROUP BY r.room_id
     ORDER BY r.room_number ASC
-  ");
-  $rooms = $roomStmt->fetchAll(PDO::FETCH_ASSOC);
-} catch (PDOException $e) {
+  ")->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $ex) {
+  error_log('Rooms fetch error: ' . $ex->getMessage());
 }
 
-
-// ─── Pagination & Search ─────────────────────────────────────
-// Filters residents by name or ID, then paginates results
+// ─── Pagination, search and status filter ────────────────────
 $perPage = 8;
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$search = trim($_GET['search'] ?? '');
+$search = trim((string) ($_GET['search'] ?? ''));
 $searchLike = "%$search%";
+$status = current_status_filter();
 $totalRows = 0;
 $totalPages = 1;
 $residents = [];
 
+// Built from a fixed whitelist, never from user text
+$statusWhere = [
+  'active' => 't.archived_at IS NULL',
+  'inside' => "t.archived_at IS NULL AND t.current_status = 'inside'",
+  'outside' => "t.archived_at IS NULL AND t.current_status = 'outside'",
+  'archived' => 't.archived_at IS NOT NULL',
+][$status];
+
+// One inner query gives every resident their current status, so the filter works on it
+$inner = "
+  SELECT
+    r.resident_id,
+    r.first_name,
+    r.last_name,
+    CONCAT(r.first_name, ' ', r.last_name) AS full_name,
+    r.contact_number,
+    r.email,
+    r.room_id AS assigned_room_id,
+    r.archived_at,
+    COALESCE(
+      (SELECT rl.log_type FROM resident_log rl
+       WHERE rl.resident_id = r.resident_id ORDER BY rl.log_time DESC LIMIT 1),
+      'outside'
+    ) AS current_status,
+    (SELECT rl.log_time FROM resident_log rl
+     WHERE rl.resident_id = r.resident_id ORDER BY rl.log_time DESC LIMIT 1) AS last_movement,
+    (SELECT rm2.room_number FROM room rm2 WHERE rm2.room_id = r.room_id) AS room_number
+  FROM resident r
+  WHERE CONCAT(r.first_name, ' ', r.last_name) LIKE ?
+     OR CAST(r.resident_id AS CHAR) LIKE ?";
+
+$loadError = !$archiveReady;
+
 try {
-  // Count total matching rows for pagination
-  $countStmt = $pdo->prepare("
-    SELECT COUNT(*) FROM resident
-    WHERE CONCAT(first_name, ' ', last_name) LIKE ?
-       OR CAST(resident_id AS CHAR) LIKE ?
-  ");
+  if (!$archiveReady) {
+    throw new PDOException('archived_at column is missing');
+  }
+  $countStmt = $pdo->prepare("SELECT COUNT(*) FROM ($inner) t WHERE $statusWhere");
   $countStmt->execute([$searchLike, $searchLike]);
   $totalRows = (int) $countStmt->fetchColumn();
   $totalPages = max(1, (int) ceil($totalRows / $perPage));
   $page = min($page, $totalPages);
   $offset = ($page - 1) * $perPage;
 
-  // Fetch paginated residents with their latest status and room info
-  $stmt = $pdo->prepare("
-    SELECT
-      r.resident_id,
-      r.first_name,
-      r.last_name,
-      CONCAT(r.first_name, ' ', r.last_name) AS full_name,
-      r.contact_number,
-      r.email,
-      r.room_id AS assigned_room_id,
-      COALESCE(
-        (SELECT rl.log_type FROM resident_log rl
-         WHERE rl.resident_id = r.resident_id ORDER BY rl.log_time DESC LIMIT 1),
-        'outside'
-      ) AS current_status,
-      (SELECT rl.log_time FROM resident_log rl
-       WHERE rl.resident_id = r.resident_id ORDER BY rl.log_time DESC LIMIT 1) AS last_movement,
-      (SELECT rm2.room_number FROM room rm2 WHERE rm2.room_id = r.room_id) AS room_number
-    FROM resident r
-    WHERE CONCAT(r.first_name, ' ', r.last_name) LIKE ?
-       OR CAST(r.resident_id AS CHAR) LIKE ?
-    ORDER BY r.resident_id ASC
-    LIMIT ? OFFSET ?
-  ");
+  $stmt = $pdo->prepare("SELECT * FROM ($inner) t WHERE $statusWhere ORDER BY t.resident_id ASC LIMIT ? OFFSET ?");
   $stmt->bindValue(1, $searchLike);
   $stmt->bindValue(2, $searchLike);
   $stmt->bindValue(3, $perPage, PDO::PARAM_INT);
   $stmt->bindValue(4, $offset, PDO::PARAM_INT);
   $stmt->execute();
   $residents = $stmt->fetchAll(PDO::FETCH_ASSOC);
-} catch (PDOException $e) {
+} catch (PDOException $ex) {
+  error_log('Residents fetch error: ' . $ex->getMessage());
   $residents = [];
+  $loadError = true;
+}
+
+/** Link to another page of the list, keeping the search and the filter */
+function page_url(int $p, string $search, string $status): string
+{
+  return '?' . http_build_query(['page' => $p, 'search' => $search, 'status' => $status]);
+}
+
+// One-time success message after archiving or restoring (a refresh will not show it again)
+$flash = $_SESSION['res_flash'] ?? null;
+unset($_SESSION['res_flash']);
+
+// Wording for the empty state
+$emptyIcon = 'bi-people';
+$emptyTitle = 'No residents yet';
+$emptyText = 'Residents appear here once they create an account.';
+if ($loadError) {
+  $emptyIcon = 'bi-exclamation-triangle';
+  $emptyTitle = $archiveReady ? 'Could not load residents' : 'Database update needed';
+  $emptyText = $archiveReady
+    ? 'Something went wrong on our side. Please refresh the page.'
+    : 'The resident table is missing the archived_at column and it could not be added automatically. Run migration-archive.sql in phpMyAdmin, then refresh.';
+} elseif ($search !== '') {
+  $emptyIcon = 'bi-search';
+  $emptyTitle = 'No matching residents';
+  $emptyText = 'Nothing matched "' . $search . '"' . ($status !== 'active' ? ' in this filter' : '') . '. Try a different name or ID.';
+} elseif ($status === 'archived') {
+  $emptyIcon = 'bi-archive';
+  $emptyTitle = 'No archived residents';
+  $emptyText = 'Residents you archive will be kept here.';
+} elseif ($status === 'inside' || $status === 'outside') {
+  $emptyIcon = 'bi-door-open';
+  $emptyTitle = 'Nobody is ' . $status . ' right now';
+  $emptyText = 'Try another status filter.';
 }
 ?>
 <!doctype html>
@@ -191,8 +248,10 @@ try {
 
   <link rel="icon" href="/Dormonitory/assets/img/favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/admin/resident-management.css" />
 </head>
 
@@ -200,18 +259,25 @@ try {
   <!-- Sidebar and navbar injected here via JS -->
   <div id="sidebar-navbar"></div>
 
-  <div class="layout">
+  <div class="layout pg-res">
     <div class="main">
       <div class="card">
 
-        <!-- Top Bar: Search -->
+        <!-- Top Bar: search + status filter (one GET form, so each keeps the other) -->
         <div class="top-bar">
-          <form method="GET" action="" class="search-form">
+          <form method="GET" action="" class="search-form" id="filterForm">
             <div class="search">
               <i class="bi bi-search"></i>
               <input type="text" name="search" id="searchInput" placeholder="Search by name or ID..."
-                value="<?= htmlspecialchars($search) ?>" autocomplete="off" />
+                value="<?= e($search) ?>" autocomplete="off" />
             </div>
+
+            <select name="status" id="statusFilter" class="ui-select" data-ui="filter" aria-label="Filter by status">
+              <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>All Active</option>
+              <option value="inside" <?= $status === 'inside' ? 'selected' : '' ?>>Inside</option>
+              <option value="outside" <?= $status === 'outside' ? 'selected' : '' ?>>Outside</option>
+              <option value="archived" <?= $status === 'archived' ? 'selected' : '' ?>>Archived</option>
+            </select>
           </form>
         </div>
 
@@ -224,76 +290,79 @@ try {
               <th>Contact Number</th>
               <th>Status</th>
               <th>Last Movement</th>
-              <th></th>
+              <th>Action</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="residentBody">
             <?php if (empty($residents)): ?>
               <tr>
-                <td colspan="6" style="text-align:center; padding:40px; color:#9e9a9a;">No residents found.</td>
+                <td colspan="6">
+                  <div class="dm-empty">
+                    <div class="dm-empty-icon"><i class="bi <?= e($emptyIcon) ?>"></i></div>
+                    <strong><?= e($emptyTitle) ?></strong>
+                    <p><?= e($emptyText) ?></p>
+                  </div>
+                </td>
               </tr>
             <?php else: ?>
               <?php foreach ($residents as $r):
-                // Prepare display values for each resident row
-                $status = strtolower($r['current_status']);
-                $statusClass = $status === 'inside' ? 'resident-inside' : 'resident-outside';
-                $statusLabel = $status === 'inside' ? 'INSIDE' : 'OUTSIDE';
+                $isArchived = $r['archived_at'] !== null;
+                $live = strtolower($r['current_status']) === 'inside' ? 'inside' : 'outside';
+                $state = $isArchived ? 'archived' : $live;
+                $statusClass = 'resident-' . $state;
+                $statusLabel = strtoupper($state);
                 $time = $r['last_movement'] ? date('h:i A', strtotime($r['last_movement'])) : '—';
                 $fullTime = $r['last_movement'] ? date('M d, Y h:i A', strtotime($r['last_movement'])) : '—';
+                $archivedOn = $isArchived ? date('M d, Y h:i A', strtotime($r['archived_at'])) : '';
                 $room = $r['room_number'] ?? '—';
-                $email = $r['email'] ?? '';
-                $assignedRoomId = $r['assigned_room_id'] ?? '';
+                // One JSON blob per row; the script below reads it, so names with quotes never break anything
+                $payload = [
+                  'id' => (int) $r['resident_id'],
+                  'fullName' => $r['full_name'],
+                  'fname' => $r['first_name'],
+                  'lname' => $r['last_name'],
+                  'contact' => $r['contact_number'] ?? '',
+                  'email' => $r['email'] ?? '',
+                  'status' => $state,
+                  'archived' => $isArchived,
+                  'archivedOn' => $archivedOn,
+                  'room' => $room,
+                  'roomId' => $r['assigned_room_id'] !== null ? (int) $r['assigned_room_id'] : null,
+                  'movement' => $fullTime,
+                ];
                 ?>
-                <!-- Row click opens the view modal; action icons stop propagation -->
-                <tr class="clickable-row" onclick="openView(
-                  <?= (int) $r['resident_id'] ?>,
-                  '<?= addslashes(htmlspecialchars($r['full_name'])) ?>',
-                  '<?= addslashes(htmlspecialchars($r['first_name'])) ?>',
-                  '<?= addslashes(htmlspecialchars($r['last_name'])) ?>',
-                  '<?= addslashes(htmlspecialchars($r['contact_number'])) ?>',
-                  '<?= addslashes(htmlspecialchars($email)) ?>',
-                  '<?= htmlspecialchars($status) ?>',
-                  '<?= htmlspecialchars($room) ?>',
-                  '<?= addslashes($fullTime) ?>'
-                )">
+                <tr class="clickable-row" data-r="<?= e(json_encode($payload)) ?>">
                   <td>
                     <div class="user">
-                      <div class="avatar"><i class="bi bi-person"></i></div>
-                      <div class="user-info">
-                        <?= htmlspecialchars($r['full_name']) ?>
-                        <small>ID: <?= htmlspecialchars($r['resident_id']) ?></small>
+                      <div class="ui-avatar"><i class="bi bi-person-fill"></i></div>
+                      <div class="user-info" title="<?= e($r['full_name']) ?>">
+                        <?= e($r['full_name']) ?>
+                        <small>ID: <?= e($r['resident_id']) ?></small>
                       </div>
                     </div>
                   </td>
-                  <td><?= htmlspecialchars($room) ?></td>
-                  <td><?= htmlspecialchars($r['contact_number']) ?></td>
-                  <td><span class="resident-status <?= $statusClass ?>"><?= $statusLabel ?></span></td>
+                  <td title="<?= e($room) ?>"><?= e($room) ?></td>
+                  <td title="<?= e($r['contact_number']) ?>"><?= e($r['contact_number']) ?></td>
+                  <td><span class="resident-status <?= e($statusClass) ?>"><?= e($statusLabel) ?></span></td>
                   <td>
-                    <div class="time"><i class="bi bi-clock"></i> <?= $time ?></div>
+                    <div class="time"><i class="bi bi-clock"></i> <?= e($time) ?></div>
                   </td>
                   <td class="actions">
-                    <!-- Disable assign button if no rooms exist -->
-                    <?php if (empty($rooms)): ?>
-                      <i class="bi bi-door-open" title="No rooms available"
-                        style="opacity:0.3;cursor:not-allowed;font-size:1.05rem;" onclick="event.stopPropagation();"></i>
+                    <div class="actions-wrap">
+                    <?php if ($isArchived): ?>
+                      <i class="bi bi-door-open is-disabled" title="Restore this resident to assign a room"></i>
+                    <?php elseif (empty($rooms)): ?>
+                      <i class="bi bi-door-open is-disabled" title="No rooms available"></i>
                     <?php else: ?>
-                      <i class="bi bi-door-open assign-btn" title="Assign Room" onclick="event.stopPropagation(); openAssign(
-                           <?= (int) $r['resident_id'] ?>,
-                           '<?= addslashes(htmlspecialchars($r['full_name'])) ?>',
-                           <?= $assignedRoomId !== null && $assignedRoomId !== '' ? (int) $assignedRoomId : 'null' ?>
-                         )"></i>
+                      <i class="bi bi-door-open assign-btn" title="Assign Room" data-action="assign"></i>
                     <?php endif; ?>
-                    <i class="bi bi-pencil-square edit-btn" title="Edit" onclick="event.stopPropagation(); openEdit(
-                         <?= (int) $r['resident_id'] ?>,
-                         '<?= addslashes(htmlspecialchars($r['first_name'])) ?>',
-                         '<?= addslashes(htmlspecialchars($r['last_name'])) ?>',
-                         '<?= addslashes(htmlspecialchars($r['contact_number'])) ?>',
-                         '<?= addslashes(htmlspecialchars($email)) ?>'
-                       )"></i>
-                    <i class="bi bi-trash delete-btn" title="Delete" onclick="event.stopPropagation(); openDelete(
-                         <?= (int) $r['resident_id'] ?>,
-                         '<?= addslashes(htmlspecialchars($r['full_name'])) ?>'
-                       )"></i>
+                    <i class="bi bi-eye view-btn" title="View Details" data-action="view"></i>
+                    <?php if ($isArchived): ?>
+                      <i class="bi bi-arrow-counterclockwise restore-btn" title="Restore" data-action="restore"></i>
+                    <?php else: ?>
+                      <i class="bi bi-archive archive-btn" title="Archive" data-action="archive"></i>
+                    <?php endif; ?>
+                    </div>
                   </td>
                 </tr>
               <?php endforeach; ?>
@@ -302,30 +371,17 @@ try {
         </table>
 
         <!-- Footer: row count and pagination controls -->
-        <div class="footer">
-          <div class="ann-footer-info">
-            Showing <?= count($residents) ?> of <?= $totalRows ?> resident<?= $totalRows !== 1 ? 's' : '' ?>
-          </div>
-          <div class="ann-pagination">
-            <button class="page-nav" id="prev-btn" <?= $page <= 1 ? 'disabled' : '' ?>
-              onclick="window.location='?<?= http_build_query(['page' => $page - 1, 'search' => $search]) ?>'">
-              Previous
+        <div class="ui-foot">
+          <span class="ui-count">Showing <?= count($residents) ?> of <?= $totalRows ?></span>
+          <div class="ui-pager">
+            <button type="button" class="ui-pg-btn" <?= $page <= 1 ? 'disabled' : '' ?>
+              onclick="window.location='<?= e(page_url($page - 1, $search, $status)) ?>'">
+              <i class="bi bi-chevron-left"></i> Back
             </button>
-
-            <!-- Numbered page buttons (windowed around current page) -->
-            <?php
-            $start = max(1, $page - 2);
-            $end = min($totalPages, $page + 2);
-            for ($p = $start; $p <= $end; $p++): ?>
-              <button class="page-btn <?= $p === $page ? 'active' : '' ?>"
-                onclick="window.location='?<?= http_build_query(['page' => $p, 'search' => $search]) ?>'">
-                <?= $p ?>
-              </button>
-            <?php endfor; ?>
-
-            <button class="page-nav" id="next-btn" <?= $page >= $totalPages ? 'disabled' : '' ?>
-              onclick="window.location='?<?= http_build_query(['page' => $page + 1, 'search' => $search]) ?>'">
-              Next
+            <span class="ui-pg-label">Page <?= $page ?></span>
+            <button type="button" class="ui-pg-btn" <?= $page >= $totalPages ? 'disabled' : '' ?>
+              onclick="window.location='<?= e(page_url($page + 1, $search, $status)) ?>'">
+              Next <i class="bi bi-chevron-right"></i>
             </button>
           </div>
         </div>
@@ -335,250 +391,215 @@ try {
   </div><!-- /.layout -->
 
 
-  <!-- ═══════════════════════════════════════════════
-       VIEW MODAL
-  ═══════════════════════════════════════════════ -->
-  <div class="modal-overlay" id="viewModal">
-    <div class="modal-box">
-      <h2><i class="bi bi-person-lines-fill" style="color:var(--accent);margin-right:8px;"></i>Resident Details</h2>
-      <div class="view-header">
-        <div class="view-avatar"><i class="bi bi-person"></i></div>
-        <div class="view-title">
-          <strong id="view_name">—</strong>
-          <small id="view_id_label">ID: —</small>
+  <!-- VIEW DETAILS MODAL (read only) -->
+  <div class="dm-overlay" id="viewModal" role="dialog" aria-modal="true" aria-labelledby="view_name" aria-hidden="true">
+    <div class="dm-modal">
+      <div class="dm-scroll">
+        <div class="dm-head">
+          <div class="dm-badge"><i class="bi bi-person-lines-fill"></i></div>
+          <div>
+            <h3 class="dm-title" id="view_name">—</h3>
+            <p class="dm-sub" id="view_id_label">ID: —</p>
+          </div>
+          <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
         </div>
-      </div>
-      <div class="detail-row"><span class="detail-label">First Name</span><span class="detail-value"
-          id="view_fname">—</span></div>
-      <div class="detail-row"><span class="detail-label">Last Name</span><span class="detail-value"
-          id="view_lname">—</span></div>
-      <div class="detail-row"><span class="detail-label">Contact Number</span><span class="detail-value"
-          id="view_contact">—</span></div>
-      <div class="detail-row"><span class="detail-label">Email</span><span class="detail-value" id="view_email">—</span>
-      </div>
-      <div class="detail-row"><span class="detail-label">Room</span><span class="detail-value" id="view_room">—</span>
-      </div>
-      <div class="detail-row"><span class="detail-label">Status</span><span class="detail-value"
-          id="view_status">—</span></div>
-      <div class="detail-row"><span class="detail-label">Last Movement</span><span class="detail-value"
-          id="view_movement">—</span></div>
-      <div class="modal-actions">
-        <button type="button" class="btn-cancel" onclick="closeModal('viewModal')">Close</button>
+        <dl class="dm-rows">
+          <div class="dm-row"><dt>First Name</dt><dd id="view_fname">—</dd></div>
+          <div class="dm-row"><dt>Last Name</dt><dd id="view_lname">—</dd></div>
+          <div class="dm-row"><dt>Contact Number</dt><dd id="view_contact">—</dd></div>
+          <div class="dm-row"><dt>Email</dt><dd id="view_email">—</dd></div>
+          <div class="dm-row"><dt>Room</dt><dd id="view_room">—</dd></div>
+          <div class="dm-row"><dt>Status</dt><dd id="view_status">—</dd></div>
+          <div class="dm-row"><dt>Last Movement</dt><dd id="view_movement">—</dd></div>
+          <div class="dm-row" id="view_archived_row" style="display:none"><dt>Archived On</dt><dd id="view_archived_on">—</dd></div>
+        </dl>
+        <div class="dm-actions">
+          <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+        </div>
       </div>
     </div>
   </div>
 
-
-  <!-- ═══════════════════════════════════════════════
-       EDIT MODAL
-  ═══════════════════════════════════════════════ -->
-  <!-- Stays open on validation error via PHP-injected .active class -->
-  <div class="modal-overlay <?= $editError ? 'active' : '' ?>" id="editModal">
-    <div class="modal-box">
-      <h2><i class="bi bi-pencil-square" style="color:var(--accent);margin-right:8px;"></i>Edit Resident</h2>
-      <form method="POST" action="">
-        <input type="hidden" name="action" value="edit" />
-        <input type="hidden" name="resident_id" id="edit_id"
-          value="<?= $editError ? (int) $_POST['resident_id'] : '' ?>" />
-
-        <label>First Name</label>
-        <input type="text" name="first_name" id="edit_fname" required
-          value="<?= $editError ? htmlspecialchars($_POST['first_name']) : '' ?>" />
-
-        <label>Last Name</label>
-        <input type="text" name="last_name" id="edit_lname" required
-          value="<?= $editError ? htmlspecialchars($_POST['last_name']) : '' ?>" />
-
-        <label>Contact Number</label>
-        <input type="text" name="contact_number" id="edit_contact" class="<?= $editContactError ? 'input-error' : '' ?>"
-          value="<?= $editError ? htmlspecialchars($_POST['contact_number']) : '' ?>" />
-        <span class="field-error <?= $editContactError ? 'visible' : '' ?>" id="edit_contact_error">
-          <?= htmlspecialchars($editContactError) ?>
-        </span>
-
-        <label>Email</label>
-        <input type="email" name="email" id="edit_email" required class="<?= $editEmailError ? 'input-error' : '' ?>"
-          value="<?= $editError ? htmlspecialchars($_POST['email']) : '' ?>" />
-        <span class="field-error <?= $editEmailError ? 'visible' : '' ?>" id="edit_email_error">
-          <?= htmlspecialchars($editEmailError) ?>
-        </span>
-
-        <div class="modal-actions">
-          <button type="button" class="btn-cancel" onclick="closeModal('editModal')">Cancel</button>
-          <button type="submit" class="btn-save">Save Changes</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-
-  <!-- ═══════════════════════════════════════════════
-       DELETE MODAL
-  ═══════════════════════════════════════════════ -->
-  <div class="modal-overlay" id="deleteModal">
-    <div class="confirm-box">
-      <div class="confirm-icon"><i class="bi bi-trash"></i></div>
-      <h2>Remove Resident</h2>
-      <p id="delete_msg">Are you sure you want to remove this resident? This action cannot be undone.</p>
-      <form method="POST" action="">
-        <input type="hidden" name="action" value="delete" />
-        <input type="hidden" name="resident_id" id="delete_id" />
-        <div class="modal-actions" style="justify-content:center;">
-          <button type="button" class="btn-cancel" onclick="closeModal('deleteModal')">Cancel</button>
-          <button type="submit" class="btn-delete-confirm">Yes, Remove</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-
-  <!-- ═══════════════════════════════════════════════
-     ASSIGN ROOM MODAL
-═══════════════════════════════════════════════ -->
-  <!-- Stays open on assign error via PHP-injected .active class -->
-  <div class="modal-overlay <?= $assignError ? 'active' : '' ?>" id="assignModal">
-    <div class="modal-box">
-      <h2><i class="bi bi-door-open" style="color:#16a34a;margin-right:8px;"></i>Assign Room</h2>
-
-      <!-- Error banner shown if room assignment fails -->
-      <div class="assign-error <?= $assignError ? 'visible' : '' ?>" id="assign_error_msg">
-        <?= htmlspecialchars($assignError) ?>
+  <!-- ARCHIVE / RESTORE MODAL (one dialog, the script sets the wording) -->
+  <div class="dm-overlay" id="archiveModal" role="alertdialog" aria-modal="true" aria-labelledby="archiveTitle" aria-hidden="true">
+    <div class="dm-modal">
+      <div class="dm-scroll dm-center">
+        <div class="dm-badge is-warn"><i class="bi bi-archive" id="archive_icon"></i></div>
+        <h3 class="dm-title" id="archiveTitle">Archive Resident</h3>
+        <p class="dm-text" id="archive_msg"></p>
+        <form method="POST" action="">
+          <input type="hidden" name="action" id="archive_action" value="archive" />
+          <input type="hidden" name="resident_id" id="archive_id" />
+          <div class="dm-actions">
+            <button type="button" class="dm-btn is-ghost" data-dm-close>Cancel</button>
+            <button type="submit" class="dm-btn is-primary" id="archive_submit">Yes, Archive</button>
+          </div>
+        </form>
       </div>
-
-      <form method="POST" action="" id="assignForm">
-        <input type="hidden" name="action" value="assign_room" />
-        <input type="hidden" name="resident_id" id="assign_resident_id"
-          value="<?= $assignError ? (int) $_POST['resident_id'] : '' ?>" />
-        <input type="hidden" id="assign_original_room_id" value="" />
-
-        <label>Resident</label>
-        <input type="text" id="assign_name_display" disabled
-          style="background:#f9fafb; color:var(--text-secondary,#9e9a9a); cursor:default;" />
-
-        <label>Room</label>
-        <select name="room_id" id="assign_room_select">
-          <option value="">— Remove Assignment</option>
-          <?php foreach ($rooms as $rm):
-            // Build each room option with occupancy info
-            $occupied = (int) $rm['occupied'];
-            $capacity = (int) $rm['max_capacity'];
-            $label = 'Room ' . htmlspecialchars($rm['room_number'])
-              . ' — ' . htmlspecialchars($rm['room_type'])
-              . ' (' . $occupied . '/' . $capacity . ')';
-            ?>
-            <option value="<?= (int) $rm['room_id'] ?>" data-occupied="<?= $occupied ?>" data-capacity="<?= $capacity ?>"
-              <?= ($assignError && (int) ($_POST['room_id'] ?? 0) === (int) $rm['room_id']) ? 'selected' : '' ?>>
-              <?= $label ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-        <p class="assign-hint">Full rooms are disabled. Occupancy shown as current / max.</p>
-
-        <div class="modal-actions">
-          <button type="button" class="btn-cancel" onclick="closeModal('assignModal')">Cancel</button>
-          <button type="submit" class="btn-save">Confirm</button>
-        </div>
-      </form>
     </div>
   </div>
 
+  <!-- DONE: shown once after a resident is archived or restored (PHP adds .open) -->
+  <div class="dm-overlay <?= $flash ? 'open' : '' ?>" id="doneModal" role="alertdialog" aria-modal="true" aria-labelledby="doneTitle" aria-hidden="<?= $flash ? 'false' : 'true' ?>">
+    <div class="dm-modal">
+      <div class="dm-scroll dm-center">
+        <div class="dm-badge is-ok"><i class="bi bi-check-circle-fill"></i></div>
+        <h3 class="dm-title" id="doneTitle"><?= ($flash['type'] ?? '') === 'restore' ? 'Resident Restored' : 'Resident Archived' ?></h3>
+        <p class="dm-text">
+          <?php if (($flash['type'] ?? '') === 'restore'): ?>
+            <?= e($flash['name'] ?? '') ?> is back on the active list. Assign a room when they are ready.
+          <?php else: ?>
+            <?= e($flash['name'] ?? '') ?> has been archived. You can restore them any time from the Archived filter.
+          <?php endif; ?>
+        </p>
+        <div class="dm-actions">
+          <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSIGN ROOM MODAL (stays open on an error: PHP adds .open) -->
+  <div class="dm-overlay <?= $assignError ? 'open' : '' ?>" id="assignModal" role="dialog" aria-modal="true" aria-labelledby="assignTitle" aria-hidden="<?= $assignError ? 'false' : 'true' ?>">
+    <div class="dm-modal">
+      <div class="dm-scroll">
+        <div class="dm-head">
+          <div class="dm-badge"><i class="bi bi-door-open"></i></div>
+          <div>
+            <h3 class="dm-title" id="assignTitle">Assign Room</h3>
+            <p class="dm-sub">Choose a room for this resident</p>
+          </div>
+          <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
+        </div>
+
+        <div class="dm-alert <?= $assignError ? 'visible' : '' ?>" id="assign_error_msg" role="alert"><?= e($assignError) ?></div>
+
+        <form method="POST" action="" id="assignForm">
+          <input type="hidden" name="action" value="assign_room" />
+          <input type="hidden" name="resident_id" id="assign_resident_id"
+            value="<?= $assignError ? (int) $_POST['resident_id'] : '' ?>" />
+
+          <div class="dm-field">
+            <label for="assign_name_display">Resident</label>
+            <input type="text" id="assign_name_display" disabled />
+          </div>
+
+          <div class="dm-field">
+            <label for="assign_room_select">Room</label>
+            <select name="room_id" id="assign_room_select" class="ui-select">
+              <option value="">— Remove Assignment</option>
+              <?php foreach ($rooms as $rm):
+                $occupied = (int) $rm['occupied'];
+                $capacity = (int) $rm['max_capacity'];
+                $label = 'Room ' . $rm['room_number'] . ' — ' . $rm['room_type'] . ' (' . $occupied . '/' . $capacity . ')';
+                ?>
+                <option value="<?= (int) $rm['room_id'] ?>" data-occupied="<?= $occupied ?>" data-capacity="<?= $capacity ?>"
+                  <?= ($assignError && (int) ($_POST['room_id'] ?? 0) === (int) $rm['room_id']) ? 'selected' : '' ?>>
+                  <?= e($label) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <p class="dm-hint">Full rooms are disabled. Occupancy shown as current / max.</p>
+          </div>
+
+          <div class="dm-actions">
+            <button type="button" class="dm-btn is-ghost" data-dm-close>Cancel</button>
+            <button type="submit" class="dm-btn is-primary">Confirm</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/Dormonitory/assets/js/modals.js"></script>
+  <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>
 
   <script>
-    // ── View Modal ─────────────────────────────────────────
-    // Populates and opens the resident details modal
-    function openView(id, fullName, fname, lname, contact, email, status, room, movement) {
-      document.getElementById('view_name').textContent = fullName;
-      document.getElementById('view_id_label').textContent = 'ID: ' + id;
-      document.getElementById('view_fname').textContent = fname;
-      document.getElementById('view_lname').textContent = lname;
-      document.getElementById('view_contact').textContent = contact || '—';
-      document.getElementById('view_email').textContent = email || '—';
-      document.getElementById('view_room').textContent = room;
-      document.getElementById('view_movement').textContent = movement;
-      const statusEl = document.getElementById('view_status');
-      statusEl.innerHTML = `<span class="detail-badge-${status}">${status === 'inside' ? 'Inside' : 'Outside'}</span>`;
-      document.getElementById('viewModal').classList.add('active');
-    }
+    const $ = (id) => document.getElementById(id);
 
-    // ── Edit Modal ─────────────────────────────────────────
-    // Populates and opens the edit resident modal; clears previous errors
-    function openEdit(id, fname, lname, contact, email) {
-      document.getElementById('edit_id').value = id;
-      document.getElementById('edit_fname').value = fname;
-      document.getElementById('edit_lname').value = lname;
-      document.getElementById('edit_contact').value = contact;
-      document.getElementById('edit_email').value = email;
-      document.getElementById('edit_contact').classList.remove('input-error');
-      document.getElementById('edit_contact_error').classList.remove('visible');
-      document.getElementById('edit_email').classList.remove('input-error');
-      document.getElementById('edit_email_error').classList.remove('visible');
-      document.getElementById('editModal').classList.add('active');
-    }
-
-    // ── Delete Modal ───────────────────────────────────────
-    // Sets the resident ID and name in the delete confirmation modal
-    function openDelete(id, name) {
-      document.getElementById('delete_id').value = id;
-      document.getElementById('delete_msg').textContent =
-        `Are you sure you want to remove "${name}"? This action cannot be undone.`;
-      document.getElementById('deleteModal').classList.add('active');
-    }
-
-    // ── Assign Room Modal ──────────────────────────────────
-    // Populates the room dropdown; disables full rooms except the resident's current one
-    function openAssign(id, name, currentRoomId) {
-      document.getElementById('assign_resident_id').value = id;
-      document.getElementById('assign_name_display').value = name;
-      document.getElementById('assign_error_msg').classList.remove('visible');
-      document.getElementById('assign_original_room_id').value = currentRoomId !== null ? currentRoomId : '';
-
-      const select = document.getElementById('assign_room_select');
-
-      // Reset all options: disable full ones, enable non-full ones
-      Array.from(select.options).forEach(opt => {
-        if (!opt.value) return; // skip "Remove Assignment"
-        const occupied = parseInt(opt.dataset.occupied);
-        const capacity = parseInt(opt.dataset.capacity);
-        const isCurrentRoom = currentRoomId !== null && parseInt(opt.value) === currentRoomId;
-
-        // Never disable the resident's current room (they're already counted in it)
-        if (isCurrentRoom) {
-          opt.disabled = false;
-          opt.textContent = opt.textContent.replace(' · Full', '');
-        } else if (occupied >= capacity) {
-          opt.disabled = true;
-          if (!opt.textContent.includes(' · Full')) opt.textContent += ' · Full';
-        } else {
-          opt.disabled = false;
-          opt.textContent = opt.textContent.replace(' · Full', '');
-        }
-      });
-
-      // Pre-select the resident's current room
-      select.value = currentRoomId !== null ? String(currentRoomId) : '';
-      if (currentRoomId !== null && select.value !== String(currentRoomId)) {
-        select.value = '';
-      }
-
-      document.getElementById('assignModal').classList.add('active');
-    }
-
-    // ── Close any modal ────────────────────────────────────
-    function closeModal(id) {
-      document.getElementById(id).classList.remove('active');
-    }
-
-    // Close modal when clicking the backdrop
-    document.querySelectorAll('.modal-overlay').forEach(overlay => {
-      overlay.addEventListener('click', function (e) {
-        if (e.target === this) this.classList.remove('active');
-      });
+    // ── Row clicks: icons act, anywhere else opens the details ──
+    $('residentBody').addEventListener('click', (e) => {
+      const tr = e.target.closest('tr.clickable-row');
+      if (!tr) return;
+      const d = JSON.parse(tr.dataset.r);
+      const act = e.target.closest('[data-action]');
+      if (!act) return openView(d);
+      if (act.dataset.action === 'assign') openAssign(d);
+      if (act.dataset.action === 'view') openView(d);
+      if (act.dataset.action === 'archive') openArchive(d, 'archive');
+      if (act.dataset.action === 'restore') openArchive(d, 'restore');
     });
 
-    // ── Debounced Search ───────────────────────────────────
-    // Auto-submits the search form 500ms after the user stops typing
-    const searchInput = document.getElementById('searchInput');
+    // ── View Details Modal (read only) ─────────────────────
+    const STATUS_BADGE = {
+      inside: { cls: 'is-ok', text: 'Inside' },
+      outside: { cls: 'is-bad', text: 'Outside' },
+      archived: { cls: 'is-muted', text: 'Archived' },
+    };
+
+    function openView(d) {
+      $('view_name').textContent = d.fullName;
+      $('view_id_label').textContent = 'ID: ' + d.id;
+      $('view_fname').textContent = d.fname;
+      $('view_lname').textContent = d.lname;
+      $('view_contact').textContent = d.contact || '—';
+      $('view_email').textContent = d.email || '—';
+      $('view_room').textContent = d.room;
+      $('view_movement').textContent = d.movement;
+
+      const info = STATUS_BADGE[d.status] || STATUS_BADGE.outside;
+      const badge = document.createElement('span');
+      badge.className = 'ui-badge ' + info.cls;
+      badge.textContent = info.text;
+      $('view_status').replaceChildren(badge);
+
+      $('view_archived_row').style.display = d.archived ? '' : 'none';
+      $('view_archived_on').textContent = d.archivedOn || '—';
+      DM.open('viewModal');
+    }
+
+    // ── Archive / Restore Modal ────────────────────────────
+    function openArchive(d, action) {
+      const archiving = action === 'archive';
+      $('archive_action').value = action;
+      $('archive_id').value = d.id;
+      $('archiveTitle').textContent = archiving ? 'Archive Resident' : 'Restore Resident';
+      $('archive_icon').className = 'bi ' + (archiving ? 'bi-archive' : 'bi-arrow-counterclockwise');
+      $('archive_submit').textContent = archiving ? 'Yes, Archive' : 'Yes, Restore';
+      $('archive_msg').textContent = archiving
+        ? `Archive "${d.fullName}"? Their room will be freed and their active digital keys revoked. Their records and history are kept, and you can restore them at any time.`
+        : `Restore "${d.fullName}"? They will return to the active list without a room, so you will need to assign one again.`;
+      DM.open('archiveModal');
+    }
+
+    // ── Assign Room Modal: full rooms are disabled except the resident's current one ──
+    function openAssign(d) {
+      $('assign_resident_id').value = d.id;
+      $('assign_name_display').value = d.fullName;
+      $('assign_error_msg').classList.remove('visible');
+
+      const select = $('assign_room_select');
+      Array.from(select.options).forEach((opt) => {
+        if (!opt.value) return; // "Remove Assignment"
+        const full = parseInt(opt.dataset.occupied) >= parseInt(opt.dataset.capacity);
+        const isCurrent = d.roomId !== null && parseInt(opt.value) === d.roomId;
+        opt.textContent = opt.textContent.replace(' · Full', '');
+        opt.disabled = full && !isCurrent;
+        if (opt.disabled) opt.textContent += ' · Full';
+      });
+
+      select.value = d.roomId !== null ? String(d.roomId) : '';
+      if (d.roomId !== null && select.value !== String(d.roomId)) select.value = '';
+      DMSelect.refresh(select);
+      DM.open('assignModal');
+    }
+
+    // ── Filter + debounced search ──────────────────────────
+    // The status filter submits right away; typing submits 500ms after the user stops
+    $('statusFilter').addEventListener('change', (e) => e.target.form.submit());
+
+    const searchInput = $('searchInput');
     let debounceTimer;
     searchInput.addEventListener('input', function () {
       clearTimeout(debounceTimer);

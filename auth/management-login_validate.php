@@ -1,12 +1,13 @@
 <?php
 
-session_start();
+session_start(); // default session: only carries one-time form messages
 
 require_once __DIR__ . '/../vendor/autoload.php';
 Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 require '../config/db.php';
 require '../config/recaptcha.php';
+require_once '../config/session.php';
 
 const LOGIN_PAGE = 'login-management-access.php';
 
@@ -65,6 +66,10 @@ if (password_needs_rehash($admin['pass'], PASSWORD_DEFAULT)) {
     }
 }
 
+// Clear leftover form messages, then switch to the admin session (its own cookie, so a
+// signed-in resident in the same browser is not affected). New id = no session fixation.
+unset($_SESSION['error'], $_SESSION['success'], $_SESSION['old']);
+dorm_session('admin');
 session_regenerate_id(true);
 $_SESSION = [
     'loggedin'  => true,

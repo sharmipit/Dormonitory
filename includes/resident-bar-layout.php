@@ -1,14 +1,13 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-  session_start();
-}
+require_once __DIR__ . '/../config/session.php';
+dorm_session('resident');
 
-$display_name = $_SESSION['firstname'] ?? "Resident";
+$display_name = $_SESSION['firstname'] ?? 'Resident';
 ?>
 
 <div class="navbar" id="navbar">
   <div class="navbar-left">
-    <button class="hamburger" id="hamburger">
+    <button class="hamburger" id="hamburger" aria-label="Toggle sidebar">
       <span></span><span></span><span></span>
     </button>
     <span class="navbar-title"></span>
@@ -30,7 +29,7 @@ $display_name = $_SESSION['firstname'] ?? "Resident";
         <i class="bi bi-person"></i> My Profile
       </a>
 
-      <a href="javascript:void(0)" class="modal-btn btn-signout" onclick="showSignOutModal()">
+      <a href="#" class="modal-btn btn-signout">
         <i class="bi bi-box-arrow-right"></i> Sign Out
       </a>
     </div>
@@ -45,41 +44,31 @@ $display_name = $_SESSION['firstname'] ?? "Resident";
   <nav>
     <ul>
       <li><a href="/Dormonitory/resident/home.php"><i class="bi bi-house"></i><span>Home</span></a></li>
-      <li><a href="/Dormonitory/resident/resident-profile.php"><i class="bi bi-person"></i><span>My Profile</span></a>
-      </li>
+      <li><a href="/Dormonitory/resident/resident-profile.php"><i class="bi bi-person"></i><span>My Profile</span></a></li>
       <li><a href="/Dormonitory/resident/digital-key.php"><i class="bi bi-key"></i><span>Digital Key</span></a></li>
-      <li><a href="/Dormonitory/resident/invite-visitor.php"><i class="bi bi-person-plus"></i><span>Invite
-            Visitor</span></a></li>
+      <li><a href="/Dormonitory/resident/invite-visitor.php"><i class="bi bi-person-plus"></i><span>Invite Visitor</span></a></li>
     </ul>
   </nav>
   <div class="sidebar-bottom">
     <div class="divider-bottom"></div>
-    <a href="javascript:void(0)" class="signout-btn" onclick="showSignOutModal()">
+    <a href="#" class="signout-btn">
       <i class="bi bi-box-arrow-right"></i><span>Sign Out</span>
     </a>
   </div>
 </aside>
 
-<!-- Sign Out Confirmation Modal (Admin Style) -->
-<div class="signout-modal-overlay" id="signout-modal">
-  <div class="signout-modal-content">
-    <i class="bi bi-exclamation-circle" style="font-size: 48px; color: #dc2626;"></i>
-    <h3>Confirm Sign Out</h3>
-    <p>Are you sure you want to sign out of your account?</p>
-    <div class="modal-actions">
-      <button class="modal-btn cancel-btn" id="cancel-signout">Cancel</button>
-      <!-- logout.php really ends the session, then sends the user to the landing page -->
-      <a href="/Dormonitory/auth/logout.php" class="modal-btn confirm-btn" style="background: #dc2626; color: white;">Sign
-        Out</a>
+<!-- Sign-out confirmation. sidebar-navbar.js moves it to <body> so the shell's CSS reset cannot touch it.
+     logout.php?portal=resident ends only the resident session, then returns to the landing page. -->
+<div class="dm-overlay" id="signout-modal" role="alertdialog" aria-modal="true" aria-labelledby="signout-title" aria-hidden="true">
+  <div class="dm-modal">
+    <div class="dm-scroll dm-center">
+      <div class="dm-badge is-bad"><i class="bi bi-box-arrow-right"></i></div>
+      <h3 class="dm-title" id="signout-title">Confirm Sign Out</h3>
+      <p class="dm-text">Are you sure you want to sign out of your account?</p>
+      <div class="dm-actions">
+        <button type="button" class="dm-btn is-ghost" id="cancel-signout" data-dm-close>Cancel</button>
+        <a href="/Dormonitory/auth/logout.php?portal=resident" class="dm-btn is-danger">Sign Out</a>
+      </div>
     </div>
   </div>
 </div>
-
-<script>
-  function showSignOutModal() {
-    document.getElementById('signout-modal').style.display = 'flex';
-  }
-  document.getElementById('cancel-signout').addEventListener('click', function () {
-    document.getElementById('signout-modal').style.display = 'none';
-  });
-</script>

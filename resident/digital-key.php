@@ -1,13 +1,9 @@
 <?php
-session_start();
+require_once '../config/session.php';
+require_resident();
 include('../config/db.php');
 require_once '../config/qr.php';
 require_once '../config/key-limit.php';
-
-if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true || !isset($_SESSION['id'])) {
-    header('Location: ../auth/login-resident-portal.php');
-    exit();
-}
 
 // The resident's latest key (active or expired), with the seconds left computed by MySQL
 $activeKey = null;
@@ -49,15 +45,17 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
     <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="../assets/css/sidebar-navbar-styles.css" />
+    <link rel="stylesheet" href="../assets/css/components.css" />
+    <link rel="stylesheet" href="../assets/css/shared-ui.css" />
     <link rel="stylesheet" href="../assets/css/resident/digital-key.css" />
 </head>
 
 <body>
     <div id="sidebar-navbar"></div>
-    <div class="layout">
+    <div class="layout pg-key">
         <div class="main">
             <div class="page-grid">
 
@@ -116,15 +114,15 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                     </div>
 
                     <div class="tx-list" id="txList" aria-live="polite">
-                        <div class="tx-empty"><i class="bi bi-hourglass-split"></i>Loading...</div>
+                        <div class="dm-empty is-compact"><div class="dm-empty-icon"><i class="bi bi-hourglass-split"></i></div><strong>Loading...</strong></div>
                     </div>
 
-                    <div class="tx-foot">
-                        <span class="tx-count" id="txCount"></span>
-                        <div class="pager">
-                            <button type="button" id="txPrev" disabled><i class="bi bi-chevron-left"></i> Back</button>
-                            <span id="txPage">Page 1</span>
-                            <button type="button" id="txNext" disabled>Next <i class="bi bi-chevron-right"></i></button>
+                    <div class="ui-foot">
+                        <span class="ui-count" id="txCount">Showing 0 of 0</span>
+                        <div class="ui-pager">
+                            <button type="button" class="ui-pg-btn" id="txPrev" disabled><i class="bi bi-chevron-left"></i> Back</button>
+                            <span class="ui-pg-label" id="txPage">Page 1</span>
+                            <button type="button" class="ui-pg-btn" id="txNext" disabled>Next <i class="bi bi-chevron-right"></i></button>
                         </div>
                     </div>
                 </section>
@@ -134,50 +132,55 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
     </div>
 
     <!-- Transaction details -->
-    <div class="modal-overlay" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-hidden="true">
-        <div class="modal-card">
-            <div class="modal-scroll">
-                <div class="modal-top">
-                    <div class="icon-box" id="detailIcon"><i class="bi bi-key-fill"></i></div>
+    <div class="dm-overlay" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-hidden="true">
+        <div class="dm-modal">
+            <div class="dm-scroll">
+                <div class="dm-head">
+                    <div class="dm-badge" id="detailIcon"><i class="bi bi-key-fill"></i></div>
                     <div>
-                        <h3 id="detailTitle">Transaction</h3>
-                        <p id="detailSub"></p>
+                        <h3 class="dm-title" id="detailTitle">Transaction</h3>
+                        <p class="dm-sub" id="detailSub"></p>
                     </div>
-                    <button type="button" class="modal-x" id="detailX" aria-label="Close">&times;</button>
+                    <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
                 </div>
-                <dl class="detail-rows" id="detailRows"></dl>
-                <button type="button" class="modal-close-btn" id="detailClose">Close</button>
+                <dl class="dm-rows" id="detailRows"></dl>
+                <div class="dm-actions">
+                    <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Confirm before using up a key -->
-    <div class="modal-overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-hidden="true">
-        <div class="modal-card notice-card">
-            <div class="modal-scroll">
-                <i class="bi notice-icon warn bi-exclamation-circle-fill"></i>
-                <h3 id="confirmTitle"></h3>
-                <p id="confirmText"></p>
-                <div class="modal-actions">
-                    <button type="button" class="modal-ghost-btn" id="confirmCancel">Cancel</button>
-                    <button type="button" class="modal-close-btn" id="confirmOk">Generate Key</button>
+    <div class="dm-overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-hidden="true">
+        <div class="dm-modal">
+            <div class="dm-scroll dm-center">
+                <div class="dm-badge is-warn"><i class="bi bi-exclamation-circle-fill"></i></div>
+                <h3 class="dm-title" id="confirmTitle"></h3>
+                <p class="dm-text" id="confirmText"></p>
+                <div class="dm-actions">
+                    <button type="button" class="dm-btn is-ghost" data-dm-close>Cancel</button>
+                    <button type="button" class="dm-btn is-primary" id="confirmOk">Generate Key</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Success / limit / error notice -->
-    <div class="modal-overlay" id="noticeModal" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-hidden="true">
-        <div class="modal-card notice-card">
-            <div class="modal-scroll">
-                <i class="bi notice-icon ok bi-check-circle-fill" id="noticeIcon"></i>
-                <h3 id="noticeTitle"></h3>
-                <p id="noticeText"></p>
-                <button type="button" class="modal-close-btn" id="noticeClose">Close</button>
+    <div class="dm-overlay" id="noticeModal" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-hidden="true">
+        <div class="dm-modal">
+            <div class="dm-scroll dm-center">
+                <div class="dm-badge is-ok" id="noticeBadge"><i class="bi bi-check-circle-fill" id="noticeIcon"></i></div>
+                <h3 class="dm-title" id="noticeTitle"></h3>
+                <p class="dm-text" id="noticeText"></p>
+                <div class="dm-actions">
+                    <button type="button" class="dm-btn is-primary" id="noticeClose" data-dm-close>Close</button>
+                </div>
             </div>
         </div>
     </div>
 
+    <script src="../assets/js/modals.js"></script>
     <script src="../assets/js/sidebar-navbar.js"></script>
     <script>
         (() => {
@@ -192,41 +195,26 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
             };
             const pad = (n) => String(n).padStart(2, '0');
 
-            /* ---------- Modals (shared helpers) ---------- */
-            let lastFocus = null;
-            function openModal(modal, focusEl) {
-                lastFocus = document.activeElement;
-                modal.classList.add('open');
-                modal.setAttribute('aria-hidden', 'false');
-                // Always start at the top: focusing a button below the fold would otherwise scroll the card down
-                const scroller = modal.querySelector('.modal-scroll');
-                if (scroller) scroller.scrollTop = 0;
-                if (focusEl) focusEl.focus({ preventScroll: true });
-            }
-            function closeModal(modal) {
-                modal.classList.remove('open');
-                modal.setAttribute('aria-hidden', 'true');
-                if (lastFocus && lastFocus.focus) lastFocus.focus();
-            }
             const detailModal = $('detailModal');
             const confirmModal = $('confirmModal');
             const noticeModal = $('noticeModal');
-            [detailModal, confirmModal, noticeModal].forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModal(m); }));
-            document.addEventListener('keydown', (e) => {
-                if (e.key !== 'Escape') return;
-                [detailModal, confirmModal, noticeModal].forEach((m) => { if (m.classList.contains('open')) closeModal(m); });
-            });
 
-            /* ---------- Notice (same style as Invite Visitor) ---------- */
+            /* ---------- Notice ---------- */
             // kind: 'ok' | 'warn' | 'bad'
             function notice(kind, title, text) {
                 const icons = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', bad: 'bi-x-circle-fill' };
-                $('noticeIcon').className = 'bi notice-icon ' + kind + ' ' + icons[kind];
+                $('noticeBadge').className = 'dm-badge is-' + kind;
+                $('noticeIcon').className = 'bi ' + icons[kind];
                 $('noticeTitle').textContent = title;
                 $('noticeText').textContent = text;
-                openModal(noticeModal, $('noticeClose'));
+                DM.open(noticeModal, $('noticeClose'));
             }
-            $('noticeClose').addEventListener('click', () => closeModal(noticeModal));
+
+            /* ---------- Status badge (same look as the Resident Management details) ---------- */
+            const STATE_TONE = { Active: 'is-ok', Expired: 'is-muted', Revoked: 'is-bad', Recorded: 'is-info' };
+            function statusBadge(state) {
+                return el('span', 'ui-badge ' + (STATE_TONE[state] || 'is-muted'), state);
+            }
 
             /* ---------- Key + countdown ---------- */
             const frame = $('qrFrame');
@@ -375,11 +363,10 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                     ? 'This is your last key for today. More become available at 12:00 AM.'
                     : `This uses 1 of your ${quota.left} remaining keys today, leaving ${quota.left - 1}.`);
                 $('confirmText').textContent = parts.join(' ');
-                openModal(confirmModal, $('confirmOk'));
+                DM.open(confirmModal, $('confirmOk'));
             });
-            $('confirmCancel').addEventListener('click', () => closeModal(confirmModal));
             $('confirmOk').addEventListener('click', () => {
-                closeModal(confirmModal);
+                DM.close(confirmModal);
                 generateKey();
             });
 
@@ -398,10 +385,14 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                 exit:  { icon: 'bi-box-arrow-right',    title: 'Exit Logged',   type: 'Building exit' },
             };
 
-            function emptyState(icon, text) {
-                const box = el('div', 'tx-empty');
-                box.appendChild(el('i', 'bi ' + icon));
-                box.appendChild(document.createTextNode(text));
+            // Shared empty state (same markup as components.css)
+            function emptyState(icon, title, text) {
+                const box = el('div', 'dm-empty is-compact');
+                const ic = el('div', 'dm-empty-icon');
+                ic.appendChild(el('i', 'bi ' + icon));
+                box.appendChild(ic);
+                box.appendChild(el('strong', '', title));
+                if (text) box.appendChild(el('p', '', text));
                 return box;
             }
 
@@ -418,7 +409,7 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                 text.appendChild(el('small', '', `${item.date} \u2022 ${item.time}`));
 
                 b.append(icon, text);
-                if (item.kind === 'key') b.appendChild(el('span', 'badge ' + item.state.toLowerCase(), item.state.toUpperCase()));
+                if (item.kind === 'key') b.appendChild(statusBadge(item.state));
                 b.appendChild(el('i', 'bi bi-chevron-right tx-chevron'));
                 b.addEventListener('click', () => openDetail(item));
                 return b;
@@ -430,12 +421,12 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                 list.replaceChildren();
 
                 if (!data.items.length) {
-                    list.appendChild(emptyState('bi-inbox', 'No transactions yet. Generate a key to get started.'));
+                    list.appendChild(emptyState('bi-inbox', 'No transactions yet', 'Generate a key to get started. Your entries and exits will show up here too.'));
                 } else {
                     data.items.forEach((item) => list.appendChild(row(item)));
                 }
 
-                countEl.textContent = data.total ? `${data.items.length} out of ${data.total}` : '';
+                countEl.textContent = `Showing ${data.items.length} of ${data.total}`;
                 pageEl.textContent = `Page ${page}`;
                 prev.disabled = page <= 1;
                 next.disabled = page >= totalPages;
@@ -448,7 +439,7 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                     if (!res.ok || !data.success) throw new Error(data.message);
                     render(data);
                 } catch (err) {
-                    list.replaceChildren(emptyState('bi-exclamation-triangle', 'Could not load transactions.'));
+                    list.replaceChildren(emptyState('bi-exclamation-triangle', 'Could not load transactions', 'Please refresh the page and try again.'));
                     prev.disabled = next.disabled = true;
                 }
             }
@@ -460,10 +451,14 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
             /* ---------- Details modal ---------- */
             const rows = $('detailRows');
 
+            // value can be text or an element (the status badge)
             function addRow(label, value) {
-                const r = el('div', 'detail-row');
+                const r = el('div', 'dm-row');
                 r.appendChild(el('dt', '', label));
-                r.appendChild(el('dd', '', value || '\u2014'));
+                const dd = el('dd');
+                if (value instanceof Node) dd.appendChild(value);
+                else dd.textContent = value || '\u2014';
+                r.appendChild(dd);
                 rows.appendChild(r);
             }
 
@@ -478,19 +473,16 @@ $frameState = !$activeKey ? 'idle' : ($isExpired ? 'expired' : '');
                 addRow('Date', item.date);
                 addRow('Time', item.time);
                 if (item.kind === 'key') {
-                    addRow('Status', item.state);
+                    addRow('Status', statusBadge(item.state));
                     addRow('Valid until', item.expires);
                     addRow('Reference', item.ref);
                 } else {
                     addRow('Room', item.room ? 'Room ' + item.room : null);
-                    addRow('Status', 'Recorded');
+                    addRow('Status', statusBadge('Recorded'));
                 }
 
-                openModal(detailModal, $('detailClose'));
+                DM.open(detailModal);
             }
-
-            $('detailClose').addEventListener('click', () => closeModal(detailModal));
-            $('detailX').addEventListener('click', () => closeModal(detailModal));
 
             /* ---------- Start (after everything above is defined) ---------- */
             startResetTimer(quotaInit.resets_in);

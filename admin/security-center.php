@@ -1,3 +1,7 @@
+<?php
+require_once '../config/session.php';
+require_admin(); // this page used to be open to anyone who knew the URL
+?>
 <!doctype html>
 <html lang="en">
 
@@ -8,7 +12,10 @@
 
   <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/admin/security-center.css" />
 </head>
 
@@ -16,7 +23,7 @@
 
   <div id="sidebar-navbar"></div>
 
-  <div class="layout">
+  <div class="layout pg-sec">
     <div class="main">
 
       <div class="alerts-top-bar">
@@ -33,21 +40,12 @@
             <input type="text" placeholder="Search alerts..." id="alert-search">
           </div>
 
-          <div class="ann-filter" id="alert-filter-btn">
-            <span id="alert-filter-label">All Severity</span>
-
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-              <path d="M5 8l5 5 5-5" stroke="#9E9A9A" stroke-width="1.8" stroke-linecap="round"
-                stroke-linejoin="round" />
-            </svg>
-
-            <div class="ann-dropdown" id="alert-dropdown">
-              <div class="ann-dropdown-item" data-val="all">All Severity</div>
-              <div class="ann-dropdown-item" data-val="critical">Critical</div>
-              <div class="ann-dropdown-item" data-val="warning">Warning</div>
-              <div class="ann-dropdown-item" data-val="info">Information</div>
-            </div>
-          </div>
+          <select id="alert-filter" class="ui-select" data-ui="filter" aria-label="Filter by severity">
+            <option value="all">All Severity</option>
+            <option value="critical">Critical</option>
+            <option value="warning">Warning</option>
+            <option value="info">Information</option>
+          </select>
 
         </div>
 
@@ -60,15 +58,12 @@
 
         <div id="alert-body"></div>
 
-        <div class="ann-footer">
-          <span class="ann-footer-info" id="alert-count"></span>
-
-          <div class="ann-pagination">
-            <button class="page-nav" id="prev-btn">Previous</button>
-            <button class="page-btn active" data-page="1">1</button>
-            <button class="page-btn" data-page="2">2</button>
-            <button class="page-btn" data-page="3">3</button>
-            <button class="page-nav" id="next-btn">Next</button>
+        <div class="ui-foot">
+          <span class="ui-count" id="alert-count">Showing 0 of 0</span>
+          <div class="ui-pager">
+            <button type="button" class="ui-pg-btn" id="prev-btn" disabled><i class="bi bi-chevron-left"></i> Back</button>
+            <span class="ui-pg-label" id="page-label">Page 1</span>
+            <button type="button" class="ui-pg-btn" id="next-btn" disabled>Next <i class="bi bi-chevron-right"></i></button>
           </div>
         </div>
 
@@ -76,7 +71,9 @@
     </div>
   </div>
 
+  <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script>
+    // Still static for now: these alerts will come from the database later
     const ALERTS = [
       { title: 'Unauthorized QR Code Scanned', desc: 'Unrecognized QR code at South Gate.', severity: 'critical', date: '5 mins ago' },
       { title: 'Expired QR Code Used', desc: 'Attempted entry using expired QR.', severity: 'warning', date: '17 mins ago' },
@@ -95,6 +92,12 @@
     let filter = 'all';
     let search = '';
 
+    const $ = (id) => document.getElementById(id);
+
+    // Escapes text before it goes into innerHTML (matters once this data comes from the database)
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const SEVERITIES = ['critical', 'warning', 'info'];
+
     function getData() {
       return ALERTS.filter(a => {
         const matchFilter = filter === 'all' || a.severity === filter;
@@ -104,6 +107,16 @@
 
         return matchFilter && matchSearch;
       });
+    }
+
+    function emptyState() {
+      const filtered = search || filter !== 'all';
+      return `
+        <div class="dm-empty">
+          <div class="dm-empty-icon"><i class="bi ${filtered ? 'bi-search' : 'bi-shield-check'}"></i></div>
+          <strong>${filtered ? 'No alerts found' : 'All clear'}</strong>
+          <p>${filtered ? 'No alert matches your search or severity filter.' : 'There are no security alerts right now.'}</p>
+        </div>`;
     }
 
     function render() {
@@ -116,92 +129,66 @@
       const start = (page - 1) * PER_PAGE;
       const paginated = data.slice(start, start + PER_PAGE);
 
-      document.getElementById('alert-body').innerHTML = paginated.map(a => `
+      $('alert-body').innerHTML = total === 0 ? emptyState() : paginated.map(a => {
+        const sev = SEVERITIES.includes(a.severity) ? a.severity : 'info';
+        return `
     <div class="ann-row">
 
       <div class="ann-item">
-        <div class="alert-inline-icon ${a.severity}">
+        <div class="alert-inline-icon ${sev}">
           <i class="bi bi-exclamation-circle"></i>
         </div>
         <div>
-          <div class="ann-title">${a.title}</div>
-          <div class="ann-desc">${a.desc}</div>
+          <div class="ann-title" title="${esc(a.title)}">${esc(a.title)}</div>
+          <div class="ann-desc" title="${esc(a.desc)}">${esc(a.desc)}</div>
         </div>
       </div>
 
       <div>
-        <span class="ann-badge ${a.severity}">${a.severity}</span>
+        <span class="ann-badge ${sev}">${sev}</span>
       </div>
 
       <div class="ann-date">
-        <i class="bi bi-clock"></i> ${a.date}
+        <i class="bi bi-clock"></i> ${esc(a.date)}
       </div>
 
       <div class="ann-actions">
-        <button class="ann-menu-btn">
-          <i class="bi bi-three-dots"></i>
+        <button class="ann-menu-btn" aria-label="More actions">
+          <i class="bi bi-three-dots-vertical"></i>
         </button>
       </div>
 
-    </div>
-  `).join('');
+    </div>`;
+      }).join('');
 
-      document.getElementById('alert-count').textContent =
-        `Showing ${paginated.length} of ${total} alerts`;
-
-      document.querySelectorAll('.page-btn').forEach(btn => {
-        const btnPage = Number(btn.dataset.page);
-        btn.style.display = btnPage <= totalPages ? '' : 'none';
-        btn.classList.toggle('active', btnPage === page);
-      });
+      $('alert-count').textContent = `Showing ${paginated.length} of ${total}`;
+      $('page-label').textContent = `Page ${page}`;
+      $('prev-btn').disabled = page <= 1;
+      $('next-btn').disabled = page >= totalPages;
     }
 
-    document.getElementById('alert-search').addEventListener('input', e => {
+    $('alert-search').addEventListener('input', e => {
       search = e.target.value.toLowerCase().trim();
       page = 1;
       render();
     });
 
-    document.getElementById('alert-filter-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      document.getElementById('alert-dropdown').classList.toggle('open');
+    // The dropdown fires a normal "change" event on the real select
+    $('alert-filter').addEventListener('change', e => {
+      filter = e.target.value;
+      page = 1;
+      render();
     });
 
-    document.addEventListener('click', () => {
-      document.getElementById('alert-dropdown').classList.remove('open');
-    });
-
-    document.querySelectorAll('.ann-dropdown-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        e.stopPropagation();
-
-        filter = item.dataset.val;
-
-        document.getElementById('alert-filter-label').textContent = item.textContent;
-
-        page = 1;
-        document.getElementById('alert-dropdown').classList.remove('open');
-
-        render();
-      });
-    });
-
-    document.querySelectorAll('.page-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        page = Number(btn.dataset.page);
-        render();
-      });
-    });
-
-    document.getElementById('prev-btn').addEventListener('click', () => {
+    $('prev-btn').addEventListener('click', () => {
       if (page > 1) {
         page--;
         render();
       }
     });
 
-    document.getElementById('next-btn').addEventListener('click', () => {
-      const totalPages = Math.ceil(getData().length / PER_PAGE);
+    $('next-btn').addEventListener('click', () => {
+      const totalPages = Math.ceil(getData().length / PER_PAGE) || 1;
 
       if (page < totalPages) {
         page++;

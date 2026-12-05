@@ -58,38 +58,32 @@ fetch(sidebarFile)
       };
     }
 
-    // --- 3. CUSTOM SIGN OUT MODAL LOGIC ---
+    // --- 3. SIGN OUT MODAL ---
+    // The dialog lives in <body> (not inside #sidebar-navbar) so it uses the shared modal
+    // styles, and modals.js handles closing (Cancel, backdrop click, Escape).
     const signoutModal = document.getElementById("signout-modal");
-    const cancelBtn = document.getElementById("cancel-signout");
-    const signoutButtons = document.querySelectorAll(
-      ".signout-btn, .btn-signout",
-    );
+    if (signoutModal) document.body.appendChild(signoutModal);
 
-    signoutButtons.forEach((btn) => {
-      btn.onclick = (e) => {
+    document.querySelectorAll(".signout-btn, .btn-signout").forEach((el) => {
+      el.onclick = (e) => {
         e.preventDefault();
         if (profileModal) profileModal.classList.remove("active");
-        if (signoutModal) signoutModal.style.display = "flex";
+        if (signoutModal) {
+          if (window.DM) window.DM.open(signoutModal, document.getElementById("cancel-signout"));
+          else signoutModal.classList.add("open");
+        }
       };
     });
 
-    if (cancelBtn) {
-      cancelBtn.onclick = () => {
-        signoutModal.style.display = "none";
-      };
-    }
-
-    // --- 4. CLICK OUTSIDE TO CLOSE LOGIC ---
+    // --- 4. CLICK OUTSIDE TO CLOSE THE PROFILE DROPDOWN ---
     document.addEventListener("click", (e) => {
       if (
         profileModal &&
         !profileModal.contains(e.target) &&
-        e.target !== profileTrigger
+        e.target !== profileTrigger &&
+        !profileTrigger.contains(e.target)
       ) {
         profileModal.classList.remove("active");
-      }
-      if (signoutModal && e.target === signoutModal) {
-        signoutModal.style.display = "none";
       }
     });
 

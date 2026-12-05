@@ -1,3 +1,7 @@
+<?php
+require_once '../config/session.php';
+require_admin(); // this page used to be open to anyone who knew the URL
+?>
 <!doctype html>
 <html lang="en">
 
@@ -7,7 +11,10 @@
   <title>Announcements | Dormonitory</title>
   <link rel="icon" type="image/png" href="/Dormonitory/assets/img/favicon.ico">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/admin/announcements.css" />
 </head>
 
@@ -15,9 +22,9 @@
 <body>
   <div id="sidebar-navbar"></div>
 
-  <div class="layout">
+  <div class="layout pg-ann">
     <div class="main">
-      <button class="add-res-btn" style="margin-bottom: 20px;">
+      <button class="add-res-btn">
         <i class="bi bi-plus-lg"></i> New Announcement
       </button>
 
@@ -28,19 +35,12 @@
             <input type="text" placeholder="Search announcements..." id="ann-search-input">
           </div>
 
-          <div class="ann-filter" id="ann-filter-btn">
-            <span id="filter-label">All Categories</span>
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-              <path d="M5 8l5 5 5-5" stroke="#9E9A9A" stroke-width="1.8" stroke-linecap="round"
-                stroke-linejoin="round" />
-            </svg>
-            <div class="ann-dropdown" id="ann-dropdown">
-              <div class="ann-dropdown-item" data-val="all">All Categories</div>
-              <div class="ann-dropdown-item" data-val="maintenance">Maintenance</div>
-              <div class="ann-dropdown-item" data-val="community">Community</div>
-              <div class="ann-dropdown-item" data-val="security">Security</div>
-            </div>
-          </div>
+          <select id="ann-filter" class="ui-select" data-ui="filter" aria-label="Filter by category">
+            <option value="all">All Categories</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="community">Community</option>
+            <option value="security">Security</option>
+          </select>
         </div>
 
         <div class="ann-table-head">
@@ -52,21 +52,21 @@
 
         <div id="ann-body"></div>
 
-        <div class="ann-footer">
-          <span class="ann-footer-info" id="ann-count">Showing 4 of 8 announcements</span>
-          <div class="ann-pagination">
-            <button class="page-nav" id="prev-btn">Previous</button>
-            <button class="page-btn active" data-page="1">1</button>
-            <button class="page-btn" data-page="2">2</button>
-            <button class="page-btn" data-page="3">3</button>
-            <button class="page-nav" id="next-btn">Next</button>
+        <div class="ui-foot">
+          <span class="ui-count" id="ann-count">Showing 0 of 0</span>
+          <div class="ui-pager">
+            <button type="button" class="ui-pg-btn" id="prev-btn" disabled><i class="bi bi-chevron-left"></i> Back</button>
+            <span class="ui-pg-label" id="page-label">Page 1</span>
+            <button type="button" class="ui-pg-btn" id="next-btn" disabled>Next <i class="bi bi-chevron-right"></i></button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script>
+    // Still static for now: this data will move to the database later
     const ALL_DATA = [
       { id: 1, img: '../assets/img/img1.png', title: 'Maintenance Notice', desc: 'Elevator maintenance scheduled for tomorrow between 9AM and 12PM.', category: 'maintenance', date: '2 hours ago', sortDate: '2026-04-29T12:00:00' },
 
@@ -94,6 +94,11 @@
     let currentFilter = 'all';
     let searchQ = '';
 
+    const $ = (id) => document.getElementById(id);
+
+    // Escapes text before it goes into innerHTML (matters once this data comes from the database)
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     function getFiltered() {
       return ALL_DATA
         .filter(a => {
@@ -102,6 +107,16 @@
           return matchCat && matchQ;
         })
         .sort((a, b) => new Date(b.sortDate) - new Date(a.sortDate)); // newest first
+    }
+
+    function emptyState() {
+      const filtered = searchQ || currentFilter !== 'all';
+      return `
+        <div class="dm-empty">
+          <div class="dm-empty-icon"><i class="bi ${filtered ? 'bi-search' : 'bi-megaphone'}"></i></div>
+          <strong>${filtered ? 'No announcements found' : 'No announcements yet'}</strong>
+          <p>${filtered ? 'Nothing matches your search or category. Try changing the filters.' : 'Announcements you post will appear here.'}</p>
+        </div>`;
     }
 
     function renderRows() {
@@ -113,78 +128,56 @@
       const start = (currentPage - 1) * PER_PAGE;
       const pageData = filtered.slice(start, start + PER_PAGE);
 
-      document.getElementById('ann-body').innerHTML = pageData.map(a => `
+      $('ann-body').innerHTML = total === 0 ? emptyState() : pageData.map(a => `
         <div class="ann-row">
           <div class="ann-item">
-            <img class="ann-thumb" src="${a.img}" alt="${a.title}">
+            <img class="ann-thumb" src="${esc(a.img)}" alt="${esc(a.title)}">
             <div>
-              <div class="ann-title">${a.title}</div>
-              <div class="ann-desc">${a.desc}</div>
+              <div class="ann-title" title="${esc(a.title)}">${esc(a.title)}</div>
+              <div class="ann-desc" title="${esc(a.desc)}">${esc(a.desc)}</div>
             </div>
           </div>
           <div>
-            <span class="ann-badge">${a.category}</span>
+            <span class="ann-badge">${esc(a.category)}</span>
           </div>
-        
+
           <div class="ann-date">
-            <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-              <circle cx="10" cy="10" r="8" stroke="#9E9A9A" stroke-width="1.6"/>
-              <path d="M10 6v4l2.5 2.5" stroke="#9E9A9A" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-            ${a.date}
+            <i class="bi bi-clock"></i> ${esc(a.date)}
           </div>
-  
+
           <div class="ann-actions">
-            <button class="ann-menu-btn">
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
-                <circle cx="10" cy="5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15" r="1.4"/>
-              </svg>
+            <button class="ann-menu-btn" aria-label="More actions">
+              <i class="bi bi-three-dots-vertical"></i>
             </button>
           </div>
         </div>
         `).join('');
 
-      document.getElementById('ann-count').textContent =
-        `Showing ${pageData.length} of ${total} announcement${total !== 1 ? 's' : ''}`;
-
-      document.querySelectorAll('.page-btn').forEach(btn => {
-        btn.classList.toggle('active', Number(btn.dataset.page) === currentPage);
-        btn.style.display = Number(btn.dataset.page) <= totalPages ? '' : 'none';
-      });
-      document.getElementById('prev-btn').disabled = currentPage === 1;
-      document.getElementById('next-btn').disabled = currentPage === totalPages;
+      $('ann-count').textContent = `Showing ${pageData.length} of ${total}`;
+      $('page-label').textContent = `Page ${currentPage}`;
+      $('prev-btn').disabled = currentPage <= 1;
+      $('next-btn').disabled = currentPage >= totalPages;
     }
 
-    document.querySelectorAll('.page-btn').forEach(btn => {
-      btn.addEventListener('click', () => { currentPage = Number(btn.dataset.page); renderRows(); });
-    });
-
-    document.getElementById('prev-btn').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderRows(); } });
-    document.getElementById('next-btn').addEventListener('click', () => {
+    $('prev-btn').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderRows(); } });
+    $('next-btn').addEventListener('click', () => {
       const totalPages = Math.ceil(getFiltered().length / PER_PAGE) || 1;
       if (currentPage < totalPages) { currentPage++; renderRows(); }
     });
 
-    document.getElementById('ann-search-input').addEventListener('input', e => {
+    $('ann-search-input').addEventListener('input', e => {
       searchQ = e.target.value.toLowerCase().trim();
       currentPage = 1;
       renderRows();
     });
 
-    const filterBtn = document.getElementById('ann-filter-btn');
-    const dropdown = document.getElementById('ann-dropdown');
-    filterBtn.addEventListener('click', e => { e.stopPropagation(); dropdown.classList.toggle('open'); });
-    document.addEventListener('click', () => dropdown.classList.remove('open'));
-    document.querySelectorAll('.ann-dropdown-item').forEach(item => {
-      item.addEventListener('click', e => {
-        e.stopPropagation();
-        currentFilter = item.dataset.val;
-        document.getElementById('filter-label').textContent = item.textContent;
-        dropdown.classList.remove('open');
-        currentPage = 1;
-        renderRows();
-      });
+    // The dropdown fires a normal "change" event on the real select
+    $('ann-filter').addEventListener('change', e => {
+      currentFilter = e.target.value;
+      currentPage = 1;
+      renderRows();
     });
+
     renderRows();
   </script>
 

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 session_start(); // default session: holds the OAuth state and one-time form messages
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/schema.php';
 Dotenv\Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 // What google-login.php remembered about this attempt
@@ -92,6 +93,25 @@ if (!$account) {
     }
     $who = $portal === 'management' ? 'management' : 'resident';
     google_fail("No $who account found for this Google email. Please sign up first.", $errorPage);
+}
+
+// Keep the Google profile picture in sync. Google's generic "default user" image counts as no
+// picture, so those users see the faceless default avatar instead. A failure here never blocks login.
+$picture = trim((string) ($userInfo->picture ?? ''));
+if ($picture === '' || str_contains($picture, '/default-user')) {
+    $picture = null;
+} else {
+    $picture = preg_replace('/=s\d+(-c)?$/', '=s256-c', $picture);
+}
+$pictureTable = $portal === 'management' ? 'admin' : 'resident';
+$pictureIdCol = $portal === 'management' ? 'admin_id' : 'resident_id';
+try {
+    if (ensure_profile_picture_column($pdo, $pictureTable)) {
+        $pdo->prepare("UPDATE {$pictureTable} SET profile_picture = ? WHERE {$pictureIdCol} = ?")
+            ->execute([$picture, $account['id']]);
+    }
+} catch (PDOException $e) {
+    error_log('Google picture save failed: ' . $e->getMessage());
 }
 
 // Success: clear leftover form messages, then open the portal's own session with a fresh id.

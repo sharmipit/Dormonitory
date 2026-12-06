@@ -1,8 +1,7 @@
-/* Security center
-   Loaded only by admin/security-center.php. Every page rule is scoped under .pg-sec so it cannot leak into
-   the sidebar/navbar or the shared components. Dropdown and pagination come from shared-ui.css. */
+/* Security center */
+
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-body { font-family:"Poppins",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
+body { font-family:"Inter",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
 
 .pg-sec { --accent:#3030b6; --text-primary:#3e4755; --text-secondary:#9e9a9a; }
 .pg-sec .alerts-top-bar { display:flex; gap:12px; margin-bottom:24px; flex-wrap:wrap; }

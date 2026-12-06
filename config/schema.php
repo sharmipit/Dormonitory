@@ -36,3 +36,77 @@ function ensure_archive_column(PDO $pdo): bool
         return $ready = false;
     }
 }
+
+/**
+ * Makes sure <table>.profile_picture exists ('resident' or 'admin'), adding it once if missing.
+ * Returns true when the column is ready, false when it could not be created.
+ */
+function ensure_profile_picture_column(PDO $pdo, string $table): bool
+{
+    static $done = [];
+    if (!in_array($table, ['resident', 'admin'], true)) {
+        return false;
+    }
+    if (isset($done[$table])) {
+        return $done[$table];
+    }
+
+    try {
+        $check = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = ?
+              AND COLUMN_NAME = 'profile_picture'");
+        $check->execute([$table]);
+        if ((int) $check->fetchColumn() > 0) {
+            return $done[$table] = true;
+        }
+
+        $pdo->exec("ALTER TABLE {$table} ADD COLUMN profile_picture VARCHAR(500) NULL DEFAULT NULL");
+        return $done[$table] = true;
+    } catch (PDOException $ex) {
+        error_log('ensure_profile_picture_column failed: ' . $ex->getMessage());
+        return $done[$table] = false;
+    }
+}
+
+/** The faceless avatar shown when a user has no picture */
+const DEFAULT_AVATAR = '/Dormonitory/assets/img/default-avatar.svg';
+
+/**
+ * Returns a safe picture URL: only https Google picture hosts are accepted,
+ * anything else (empty, other hosts, junk) falls back to the default avatar.
+ */
+function avatar_url(?string $stored): string
+{
+    $stored = trim((string) $stored);
+    if ($stored === '' || strlen($stored) > 500) {
+        return DEFAULT_AVATAR;
+    }
+
+    $parts = parse_url($stored);
+    $host = strtolower((string) ($parts['host'] ?? ''));
+    $isGoogle = ($parts['scheme'] ?? '') === 'https'
+        && (bool) preg_match('/(^|\.)googleusercontent\.com$/', $host);
+
+    return $isGoogle ? $stored : DEFAULT_AVATAR;
+}
+
+/** Looks up a user's picture ('resident' or 'admin') and returns a ready-to-use URL. */
+function profile_picture_for(PDO $pdo, string $table, int $id): string
+{
+    if ($id <= 0 || !ensure_profile_picture_column($pdo, $table)) {
+        return DEFAULT_AVATAR;
+    }
+
+    $idCol = $table === 'admin' ? 'admin_id' : 'resident_id';
+    try {
+        $stmt = $pdo->prepare("SELECT profile_picture FROM {$table} WHERE {$idCol} = ? LIMIT 1");
+        $stmt->execute([$id]);
+        return avatar_url((string) ($stmt->fetchColumn() ?: ''));
+    } catch (PDOException $ex) {
+        error_log('profile_picture_for failed: ' . $ex->getMessage());
+        return DEFAULT_AVATAR;
+    }
+}

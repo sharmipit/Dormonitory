@@ -1,9 +1,7 @@
-/* Admin dashboard
-   Loaded only by admin/dashboard.php. Every page rule is scoped under .pg-dash so it cannot leak into
-   the sidebar/navbar or the shared components. Avatar comes from shared-ui.css; modals and empty
-   states come from components.css. */
+/* Admin dashboard */
+
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-body { font-family:"Poppins",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
+body { font-family:"Inter",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
 
 .pg-dash { --bg-card:#fff; --bg-button:#f4f5fb; --accent:#3030b6; --accent-light:#e8e9f8; --text-primary:#3e4755; --text-secondary:#9e9a9a; --shadow-btn:0 2px 8px rgba(60,65,168,.2); --radius-btn:12px; }
 .pg-dash .greeting-card, .pg-dash .quick-actions-card, .pg-dash .chart-card, .pg-dash .traffic-card { background:var(--bg-card); border-radius:25px; box-shadow:0 10px 30px rgba(0,0,0,.03); padding:2rem; }

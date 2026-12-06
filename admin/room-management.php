@@ -79,6 +79,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_r
       } else {
         $pdo->prepare("INSERT INTO room (room_number, room_type, max_capacity) VALUES (?, ?, ?)")
           ->execute([$room_number, $room_type, $capacity]);
+
+        // Shown once after the redirect as a success dialog
+        $_SESSION['room_flash'] = ['type' => 'added', 'name' => $room_number, 'capacity' => $capacity, 'kind' => $room_type];
         header("Location: " . $_SERVER['PHP_SELF']);
         exit;
       }
@@ -103,7 +106,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     if ((int) $resCheck->fetchColumn() > 0) {
       echo json_encode(['error' => 'Cannot remove this room while residents are still assigned. Please reassign them first.']);
     } else {
+      $nameStmt = $pdo->prepare("SELECT room_number FROM room WHERE room_id = ?");
+      $nameStmt->execute([$id]);
+      $removedNumber = $nameStmt->fetchColumn();
+
       $pdo->prepare("DELETE FROM room WHERE room_id = ?")->execute([$id]);
+
+      // The page reloads right after this, and shows the success dialog once
+      if ($removedNumber !== false) {
+        $_SESSION['room_flash'] = ['type' => 'removed', 'name' => (string) $removedNumber];
+      }
       echo json_encode(['success' => true]);
     }
   } catch (Throwable $ex) {
@@ -131,6 +143,19 @@ $stmt = $pdo->query("
     CAST(r.room_number AS UNSIGNED) ASC
 ");
 $rooms = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// One-time success message after adding or removing a room (a refresh will not show it again)
+$flash = $_SESSION['room_flash'] ?? null;
+unset($_SESSION['room_flash']);
+
+$flashName = (string) ($flash['name'] ?? '');
+if (($flash['type'] ?? '') === 'removed') {
+  $doneTitle = 'Room Removed';
+  $doneText = "Room {$flashName} has been removed.";
+} else {
+  $doneTitle = 'Room Added';
+  $doneText = "Room {$flashName} has been added. You can now assign residents to it.";
+}
 ?>
 
 <!doctype html>
@@ -306,6 +331,20 @@ $rooms = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
   </div>
 
+  <!-- DONE: shown once after a room is added or removed (PHP adds .open) -->
+  <div class="dm-overlay <?= $flash ? 'open' : '' ?>" id="doneModal" role="alertdialog" aria-modal="true" aria-labelledby="doneTitle" aria-hidden="<?= $flash ? 'false' : 'true' ?>">
+    <div class="dm-modal">
+      <div class="dm-scroll dm-center">
+        <div class="dm-badge is-ok"><i class="bi bi-check-circle-fill"></i></div>
+        <h3 class="dm-title" id="doneTitle"><?= e($doneTitle) ?></h3>
+        <p class="dm-text"><?= e($doneText) ?></p>
+        <div class="dm-actions">
+          <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/Dormonitory/assets/js/modals.js"></script>
   <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>
@@ -361,6 +400,7 @@ $rooms = $stmt->fetchAll(PDO::FETCH_ASSOC);
             errBox.textContent = data.error;
             errBox.classList.add('visible');
           } else {
+            // The reloaded page shows the "Room Removed" success dialog
             DM.close('deleteModal');
             window.location.reload();
           }

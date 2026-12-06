@@ -294,7 +294,7 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
           </div>
           <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
         </div>
-        <form method="GET" action="/Dormonitory/admin/generate-report.php">
+        <form method="GET" action="/Dormonitory/admin/generate-report.php" id="reportForm">
           <div class="dm-field">
             <label for="reportType">Report Type</label>
             <select name="type" id="reportType" class="ui-select" data-placeholder required data-dm-focus>
@@ -310,6 +310,20 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <button type="submit" class="dm-btn is-primary">Generate</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT READY: shown after Generate is pressed (the PDF downloads and this page stays open) -->
+  <div class="dm-overlay" id="reportDoneModal" role="alertdialog" aria-modal="true" aria-labelledby="reportDoneTitle" aria-hidden="true">
+    <div class="dm-modal">
+      <div class="dm-scroll dm-center">
+        <div class="dm-badge is-ok"><i class="bi bi-check-circle-fill"></i></div>
+        <h3 class="dm-title" id="reportDoneTitle">Report Ready</h3>
+        <p class="dm-text" id="reportDoneText">Your report is being downloaded as a PDF.</p>
+        <div class="dm-actions">
+          <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+        </div>
       </div>
     </div>
   </div>
@@ -420,6 +434,17 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
       });
     }
+
+    // The PDF arrives as a download, so this page stays open: close the form and confirm it worked.
+    // The browser only fires "submit" when the form is valid (a report type is chosen).
+    document.getElementById('reportForm').addEventListener('submit', function () {
+      const type = this.elements['type'].value;
+      document.getElementById('reportDoneText').textContent = `Your ${type} report is being downloaded as a PDF.`;
+      setTimeout(() => {
+        DM.close('reportModal');
+        DM.open('reportDoneModal');
+      }, 400);
+    });
 
     // Auto-refresh every 30s for live traffic, but never while a dialog or dropdown is open
     setInterval(() => {

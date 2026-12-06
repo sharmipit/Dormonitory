@@ -112,6 +112,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'assig
       if (!$assignError) {
         if ($currentRoomNormalized !== $roomId) {
           $pdo->prepare("UPDATE resident SET room_id = ? WHERE resident_id = ?")->execute([$roomId, $id]);
+
+          // Remember what happened so the next page load can show a success dialog
+          $infoStmt = $pdo->prepare("
+            SELECT first_name, last_name,
+                   (SELECT room_number FROM room WHERE room_id = ?) AS room_number
+            FROM resident WHERE resident_id = ?");
+          $infoStmt->execute([$roomId, $id]);
+          $info = $infoStmt->fetch(PDO::FETCH_ASSOC);
+          if ($info) {
+            $_SESSION['res_flash'] = [
+              'type' => $roomId === null ? 'unassign' : 'assign',
+              'name' => $info['first_name'] . ' ' . $info['last_name'],
+              'room' => (string) ($info['room_number'] ?? ''),
+            ];
+          }
         }
         back_to_list();
       }
@@ -210,9 +225,18 @@ function page_url(int $p, string $search, string $status): string
   return '?' . http_build_query(['page' => $p, 'search' => $search, 'status' => $status]);
 }
 
-// One-time success message after archiving or restoring (a refresh will not show it again)
+// One-time success message after archive / restore / room assignment (a refresh will not show it again)
 $flash = $_SESSION['res_flash'] ?? null;
 unset($_SESSION['res_flash']);
+
+$flashName = (string) ($flash['name'] ?? '');
+$flashRoom = (string) ($flash['room'] ?? '');
+[$doneTitle, $doneText] = match ($flash['type'] ?? '') {
+  'restore' => ['Resident Restored', "{$flashName} is back on the active list. Assign a room when they are ready."],
+  'assign' => ['Room Assigned', "{$flashName} has been assigned to Room {$flashRoom}."],
+  'unassign' => ['Room Unassigned', "{$flashName} no longer has a room assigned."],
+  default => ['Resident Archived', "{$flashName} has been archived. You can restore them any time from the Archived filter."],
+};
 
 // Wording for the empty state
 $emptyIcon = 'bi-people';
@@ -439,19 +463,13 @@ if ($loadError) {
     </div>
   </div>
 
-  <!-- DONE: shown once after a resident is archived or restored (PHP adds .open) -->
+  <!-- DONE: shown once after a resident is archived, restored or assigned a room (PHP adds .open) -->
   <div class="dm-overlay <?= $flash ? 'open' : '' ?>" id="doneModal" role="alertdialog" aria-modal="true" aria-labelledby="doneTitle" aria-hidden="<?= $flash ? 'false' : 'true' ?>">
     <div class="dm-modal">
       <div class="dm-scroll dm-center">
         <div class="dm-badge is-ok"><i class="bi bi-check-circle-fill"></i></div>
-        <h3 class="dm-title" id="doneTitle"><?= ($flash['type'] ?? '') === 'restore' ? 'Resident Restored' : 'Resident Archived' ?></h3>
-        <p class="dm-text">
-          <?php if (($flash['type'] ?? '') === 'restore'): ?>
-            <?= e($flash['name'] ?? '') ?> is back on the active list. Assign a room when they are ready.
-          <?php else: ?>
-            <?= e($flash['name'] ?? '') ?> has been archived. You can restore them any time from the Archived filter.
-          <?php endif; ?>
-        </p>
+        <h3 class="dm-title" id="doneTitle"><?= e($doneTitle) ?></h3>
+        <p class="dm-text"><?= e($doneText) ?></p>
         <div class="dm-actions">
           <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
         </div>

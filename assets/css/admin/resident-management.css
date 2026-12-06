@@ -1,7 +1,7 @@
 /* Resident management */
 
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-body { font-family:"Inter",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
+body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; color:#3e4755; }
 
 .pg-res { --accent:#3030b6; --text-primary:#3e4755; --text-secondary:#9e9a9a; }
 .pg-res .card { background:#fff; border-radius:20px; padding:20px; margin-top:20px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -14,7 +14,7 @@ body { font-family:"Inter",sans-serif; background:#f0f1f8; min-height:100vh; col
 .pg-res thead { text-align:left; color:var(--text-primary); }
 .pg-res thead th { padding:15px 10px; font-size:.95rem; font-weight:700; }
 .pg-res tbody tr { border-top:1px solid #eee; }
-.pg-res tbody td { padding:16px 10px; vertical-align:middle; }
+.pg-res tbody td { padding:16px 10px; vertical-align:middle; font-size:.92rem; font-weight:500; color:var(--text-primary); }
 /* Long text is cut with an ellipsis (the full text shows on hover) */
 .pg-res th, .pg-res tbody td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pg-res th:nth-child(1), .pg-res td:nth-child(1) { width:22%; }

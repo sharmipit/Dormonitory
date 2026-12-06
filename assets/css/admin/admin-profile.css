@@ -1,12 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* Admin profile
-   Loaded only by admin/admin-profile.php. Shell (sidebar/navbar) styles live in sidebar-navbar-styles.css;
-   modals live in components.css. The page uses the shared .layout > .main frame, so its scrollbar
-   sits inside the page exactly like every other page. */
+/* Admin profile */
+
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
 :root { --primary-blue:#3030b6; --text-dark:#1e293b; --text-muted:#64748b; --text-grey-data:#475569; }
-body { font-family:"Poppins",sans-serif; background:#f0f1f8; color:var(--text-dark); }
+body { font-family:"Inter",sans-serif; background:#f4f7fe; color:var(--text-dark); }
 button, input, select, textarea { font-family:inherit; }
 
 .profile-container { display:flex; justify-content:center; align-items:flex-start; width:100%; }
@@ -15,7 +13,7 @@ body.sidebar-closed .profile-card { max-width:900px; }
 .profile-cover { height:140px; background:linear-gradient(135deg,#3030b6 0%,#4e4eff 100%); }
 .profile-content { padding:0 40px 40px; position:relative; text-align:center; }
 .profile-avatar-wrapper { margin-top:-85px; margin-bottom:20px; }
-.profile-avatar-big { width:180px; height:180px; border-radius:40px; border:3.5px solid #fff; object-fit:cover; box-shadow:0 8px 20px rgba(0,0,0,.1); }
+.profile-avatar-big { width:180px; height:180px; border-radius:40px; border:3.5px solid #fff; object-fit:cover; background:#a8c7fa; box-shadow:0 8px 20px rgba(0,0,0,.1); }
 .profile-info-header h2 { font-weight:800; color:#1a1a3d; margin-bottom:5px; overflow-wrap:anywhere; }
 .status-badge { display:inline-block; background:#eef2ff; color:#3030b6; padding:6px 16px; border-radius:50px; font-size:.75rem; font-weight:700; margin-top:12px; }
 .info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:24px; text-align:left; margin-top:20px; padding-top:30px; border-top:1px solid #f1f5f9; }

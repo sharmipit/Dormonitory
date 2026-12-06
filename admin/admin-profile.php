@@ -2,6 +2,7 @@
 require_once '../config/session.php';
 require_admin();
 include('../config/db.php');
+require_once '../config/schema.php';
 
 $search_id = $_SESSION['admin_id'];
 $firstName = $lastName = $email = "";
@@ -21,6 +22,9 @@ try {
 } catch (PDOException $e) {
     error_log("Database Error: " . $e->getMessage());
 }
+
+// Google account picture, or the faceless default avatar when there is none
+$avatar = profile_picture_for($pdo, 'admin', (int) $search_id);
 
 // What the edit form shows (the saved values, or what was typed when validation failed)
 $formFirst = $firstName;
@@ -81,8 +85,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     <div class="profile-cover"></div>
                     <div class="profile-content">
                         <div class="profile-avatar-wrapper">
-                            <img src="/Dormonitory/assets/img/cute-duck-for-good-luck.jpeg" alt="Admin Avatar"
-                                class="profile-avatar-big">
+                            <img src="<?= htmlspecialchars($avatar, ENT_QUOTES, 'UTF-8') ?>" alt="Admin Avatar"
+                                class="profile-avatar-big" referrerpolicy="no-referrer"
+                                onerror="this.onerror=null;this.src='<?= DEFAULT_AVATAR ?>'">
                         </div>
 
                         <div class="profile-info-header">

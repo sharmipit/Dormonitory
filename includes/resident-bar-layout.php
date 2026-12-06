@@ -1,8 +1,11 @@
 <?php
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/schema.php';
 dorm_session('resident');
 
 $display_name = $_SESSION['firstname'] ?? 'Resident';
+$avatar = profile_picture_for($pdo, 'resident', (int) ($_SESSION['id'] ?? 0));
 ?>
 
 <div class="navbar" id="navbar">
@@ -15,7 +18,8 @@ $display_name = $_SESSION['firstname'] ?? 'Resident';
 
   <div class="navbar-right">
     <div class="nav-avatar" id="profile-trigger" style="cursor: pointer;">
-      <img src="/Dormonitory/assets/img/cute-duck-for-good-luck.jpeg" alt="Profile" />
+      <img src="<?= htmlspecialchars($avatar, ENT_QUOTES, 'UTF-8') ?>" alt="Profile" referrerpolicy="no-referrer"
+        onerror="this.onerror=null;this.src='<?= DEFAULT_AVATAR ?>'" />
     </div>
 
     <div class="profile-modal" id="profile-modal">

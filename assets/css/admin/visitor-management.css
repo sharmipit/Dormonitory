@@ -1,8 +1,7 @@
-/* Visitor log
-   Loaded only by admin/visitor-management.php. Every page rule is scoped under .pg-vis so it cannot
-   leak into the sidebar/navbar or the shared components. Pagination and avatar come from shared-ui.css. */
+/* Visitor log */
+
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-body { font-family:"Poppins",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
+body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; color:#3e4755; }
 
 .pg-vis { --accent:#3030b6; --text-primary:#3e4755; --text-secondary:#9e9a9a; }
 .pg-vis .card { background:#fff; border-radius:20px; padding:20px; margin-top:20px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -14,7 +13,7 @@ body { font-family:"Poppins",sans-serif; background:#f0f1f8; min-height:100vh; c
 .pg-vis .visitor-table thead { text-align:left; color:var(--text-primary); }
 .pg-vis .visitor-table thead th { padding:15px 10px; font-size:.95rem; font-weight:700; }
 .pg-vis .visitor-table tbody tr { border-top:1px solid #eee; }
-.pg-vis .visitor-table tbody td { padding:16px 10px; vertical-align:middle; }
+.pg-vis .visitor-table tbody td { padding:16px 10px; vertical-align:middle; font-size:.92rem; font-weight:500; color:var(--text-primary); }
 .pg-vis .visitor-table th, .pg-vis .visitor-table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pg-vis .visitor-table th:nth-child(1), .pg-vis .visitor-table td:nth-child(1) { width:22%; }
 .pg-vis .visitor-table th:nth-child(2), .pg-vis .visitor-table td:nth-child(2) { width:26%; }

@@ -3,10 +3,13 @@
    (hidden), so forms, validation, .value and "change" listeners keep working exactly as before.
    Options:  data-ui="filter"   compact pill style for toolbars
              data-placeholder   an option with value "" is shown as a muted placeholder
-   After changing a select from code, call DMSelect.refresh(select) so the label updates. */
+   After changing a select from code, call DMSelect.refresh(select) so the label updates.
+   The list only gets a scrollbar when its options really do not fit (taller than 280px or than the
+   free space on screen); short lists never scroll. */
 (() => {
   'use strict';
 
+  const MAX_MENU_HEIGHT = 280;
   const instances = new WeakMap();
   let menu = null;
   let openFor = null;
@@ -35,20 +38,24 @@
   function position(btn) {
     const r = btn.getBoundingClientRect();
     menu.style.minWidth = r.width + 'px';
-    menu.style.maxHeight = '280px';
     menu.style.left = r.left + 'px';
-    menu.style.top = (r.bottom + 6) + 'px';
 
-    const h = Math.min(menu.scrollHeight, 280);
-    const below = window.innerHeight - r.bottom - 14;
-    const above = r.top - 14;
-    if (h > below && above > below) {
-      const mh = Math.min(h, above);
-      menu.style.maxHeight = mh + 'px';
-      menu.style.top = (r.top - 6 - mh) + 'px';
-    } else {
-      menu.style.maxHeight = Math.min(h, Math.max(120, below)) + 'px';
-    }
+    // Measure the list at its full natural height (border included) before limiting it
+    menu.style.maxHeight = 'none';
+    menu.style.overflowY = 'hidden';
+    const natural = menu.offsetHeight;
+
+    const spaceBelow = window.innerHeight - r.bottom - 14;
+    const spaceAbove = r.top - 14;
+    const flip = natural > spaceBelow && spaceAbove > spaceBelow;
+    const space = flip ? spaceAbove : Math.max(120, spaceBelow);
+
+    const height = Math.min(natural, MAX_MENU_HEIGHT, space);
+    menu.style.maxHeight = height + 'px';
+    // Scrollbar only when the options do not fit
+    menu.style.overflowY = natural > height ? 'auto' : 'hidden';
+    menu.style.top = (flip ? r.top - 6 - height : r.bottom + 6) + 'px';
+
     const w = menu.offsetWidth;
     if (r.left + w > window.innerWidth - 8) menu.style.left = Math.max(8, window.innerWidth - 8 - w) + 'px';
   }

@@ -2,6 +2,7 @@
 require_once '../config/session.php';
 require_resident();
 include('../config/db.php');
+require_once '../config/schema.php';
 
 $search_id = (int) $_SESSION['id'];
 $firstName = $lastName = $email = $contact = $roomNumber = "";
@@ -27,6 +28,9 @@ try {
 } catch (PDOException $e) {
     error_log($e->getMessage());
 }
+
+// Google account picture, or the faceless default avatar when there is none
+$avatar = profile_picture_for($pdo, 'resident', $search_id);
 
 // What the edit form shows (saved values, or what was typed when validation failed)
 $formFirst = $firstName;
@@ -102,8 +106,9 @@ $roomLabel = $roomNumber !== '' ? 'ROOM ' . $roomNumber : 'NO ROOM ASSIGNED';
                     <div class="profile-cover"></div>
                     <div class="profile-content">
                         <div class="profile-avatar-wrapper">
-                            <img src="/Dormonitory/assets/img/cute-duck-for-good-luck.jpeg" alt="Avatar"
-                                class="profile-avatar-big">
+                            <img src="<?= htmlspecialchars($avatar, ENT_QUOTES, 'UTF-8') ?>" alt="Avatar"
+                                class="profile-avatar-big" referrerpolicy="no-referrer"
+                                onerror="this.onerror=null;this.src='<?= DEFAULT_AVATAR ?>'">
                         </div>
 
                         <div class="profile-info-header">

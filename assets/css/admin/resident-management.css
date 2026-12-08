@@ -19,9 +19,9 @@ body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; col
 .pg-res th, .pg-res tbody td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pg-res th:nth-child(1), .pg-res td:nth-child(1) { width:22%; }
 .pg-res th:nth-child(2), .pg-res td:nth-child(2) { width:10%; }
-.pg-res th:nth-child(3), .pg-res td:nth-child(3) { width:17%; }
-.pg-res th:nth-child(4), .pg-res td:nth-child(4) { width:16%; }
-.pg-res th:nth-child(5), .pg-res td:nth-child(5) { width:15%; }
+.pg-res th:nth-child(3), .pg-res td:nth-child(3) { width:16%; }
+.pg-res th:nth-child(4), .pg-res td:nth-child(4) { width:15%; }
+.pg-res th:nth-child(5), .pg-res td:nth-child(5) { width:17%; }
 /* Action column: wider, with extra left space so the icons sit clear of Last Movement */
 .pg-res th:last-child, .pg-res td:last-child { width:20%; padding-left:44px; }
 .pg-res th:nth-child(5), .pg-res td:nth-child(5) { padding-right:16px; }
@@ -40,7 +40,12 @@ body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; col
 .pg-res .resident-status.resident-inside { background:#d1fae5; color:#059669; }
 .pg-res .resident-status.resident-outside { background:#fee2e2; color:#dc2626; }
 .pg-res .resident-status.resident-archived { background:#eef0f5; color:#6b7280; }
-.pg-res .time { display:inline-flex; justify-content:center; align-items:center; gap:5px; color:#6b7280; }
+
+/* Last movement: the date on top, how long ago underneath (a clock time alone is misleading after days or months) */
+.pg-res .movement { display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.25; min-width:0; }
+.pg-res .movement-date { max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:.9rem; font-weight:600; color:var(--text-primary); }
+.pg-res .movement-date.is-none { font-weight:500; color:#8f9bb3; }
+.pg-res .movement-ago { max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:.75rem; font-weight:500; color:#8f9bb3; }
 
 .pg-res td.actions { overflow:visible; }
 /* The cell stays a normal table cell; the icons are laid out by the box inside it */

@@ -3,6 +3,7 @@ require_once '../config/session.php';
 dorm_session('resident');
 include('../config/db.php');
 require_once '../config/qr.php';
+require_once '../config/format.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -23,17 +24,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $resident_id = (int) $_SESSION['id'];
-$visitor_name = trim((string) ($_POST['visitor_name'] ?? ''));
-$contact_number = trim((string) ($_POST['contact_number'] ?? ''));
+
+// Same tidy-up + rules as every other name / phone field (config/format.php)
+$visitor_name = clean_name($_POST['visitor_name'] ?? '');
+$contact_number = clean_phone($_POST['contact_number'] ?? '');
 
 if ($visitor_name === '' || $contact_number === '') {
     respond(422, ['success' => false, 'message' => 'All fields are required.']);
 }
-if (!preg_match('/^[\p{L}\p{M}][\p{L}\p{M}\s.\'-]*$/u', $visitor_name) || mb_strlen($visitor_name) > 100) {
-    respond(422, ['success' => false, 'message' => "Please enter a valid visitor name (letters, spaces, apostrophes, periods and hyphens only)."]);
+if ($err = name_error($visitor_name, "Visitor's name")) {
+    respond(422, ['success' => false, 'message' => $err]);
 }
-if (!preg_match('/^09\d{9}$/', $contact_number)) {
-    respond(422, ['success' => false, 'message' => 'Enter an 11-digit contact number starting with 09.']);
+if ($err = phone_error($contact_number)) {
+    respond(422, ['success' => false, 'message' => $err]);
 }
 
 try {

@@ -2,10 +2,25 @@
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/schema.php';
+require_once __DIR__ . '/../config/format.php';
 dorm_session('admin');
 
-$display_name = $_SESSION['firstname'] ?? 'Admin User';
-$avatar = profile_picture_for($pdo, 'admin', (int) ($_SESSION['admin_id'] ?? 0));
+$adminId = (int) ($_SESSION['admin_id'] ?? 0);
+
+// Show only the first word of the first name and the last word of the last name ("Jose Juan De Rizal" -> "Jose Rizal").
+// Read from the database so a name edited on the profile page shows up straight away.
+$display_name = short_name($_SESSION['firstname'] ?? '', '', 'Admin User');
+try {
+    $nameStmt = $pdo->prepare('SELECT first_name, last_name FROM admin WHERE admin_id = ? LIMIT 1');
+    $nameStmt->execute([$adminId]);
+    if ($row = $nameStmt->fetch(PDO::FETCH_ASSOC)) {
+        $display_name = short_name($row['first_name'], $row['last_name'], 'Admin User');
+    }
+} catch (PDOException $e) {
+    error_log('admin-bar-layout name error: ' . $e->getMessage());
+}
+
+$avatar = profile_picture_for($pdo, 'admin', $adminId);
 ?>
 
 <div class="navbar" id="navbar">
@@ -26,7 +41,7 @@ $avatar = profile_picture_for($pdo, 'admin', (int) ($_SESSION['admin_id'] ?? 0))
     <div class="profile-modal" id="profile-modal">
       <div class="modal-header">
         <small>Signed in as</small>
-        <h4 id="user-name-display"><?php echo htmlspecialchars($display_name); ?></h4>
+        <h4 id="user-name-display" style="overflow-wrap:anywhere;"><?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8') ?></h4>
         <span class="access-tag">Admin Access</span>
       </div>
 

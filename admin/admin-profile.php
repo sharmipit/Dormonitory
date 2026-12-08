@@ -3,6 +3,7 @@ require_once '../config/session.php';
 require_admin();
 include('../config/db.php');
 require_once '../config/schema.php';
+require_once '../config/format.php';
 
 $search_id = $_SESSION['admin_id'];
 $firstName = $lastName = $email = "";
@@ -31,19 +32,15 @@ $formFirst = $firstName;
 $formLast = $lastName;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
-    $newFirstName = trim((string) ($_POST['first_name'] ?? ''));
-    $newLastName = trim((string) ($_POST['last_name'] ?? ''));
+    // Same tidy-up + rules as sign-up (config/format.php)
+    $newFirstName = clean_name($_POST['first_name'] ?? '');
+    $newLastName = clean_name($_POST['last_name'] ?? '');
     $formFirst = $newFirstName;
     $formLast = $newLastName;
 
-    $namePattern = '/^[\p{L}\p{M}][\p{L}\p{M}\s.\'-]*$/u';
-    if ($newFirstName === '' || $newLastName === '') {
-        $formError = 'First and last name are required.';
-    } elseif (!preg_match($namePattern, $newFirstName) || !preg_match($namePattern, $newLastName)) {
-        $formError = 'Names can only contain letters, spaces, apostrophes, periods and hyphens.';
-    } elseif (mb_strlen($newFirstName) > 100 || mb_strlen($newLastName) > 100) {
-        $formError = 'Names must be 100 characters or fewer.';
-    } else {
+    $formError = name_error($newFirstName, 'First name') ?? name_error($newLastName, 'Last name') ?? '';
+
+    if ($formError === '') {
         try {
             $stmt = $pdo->prepare("UPDATE admin SET first_name = :fname, last_name = :lname WHERE admin_id = :id");
             $stmt->execute(['fname' => $newFirstName, 'lname' => $newLastName, 'id' => $search_id]);
@@ -139,13 +136,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                 <form id="profile-edit-form" novalidate>
                     <div class="dm-field">
                         <label for="input-first-name">First Name</label>
-                        <input type="text" id="input-first-name" maxlength="100" autocomplete="given-name"
+                        <input type="text" id="input-first-name" data-rule="name" maxlength="50" autocomplete="given-name"
                             value="<?= htmlspecialchars($formFirst) ?>" required data-dm-focus>
                     </div>
                     <div class="dm-field">
                         <label for="input-last-name">Last Name</label>
-                        <input type="text" id="input-last-name" maxlength="100" autocomplete="family-name"
+                        <input type="text" id="input-last-name" data-rule="name" maxlength="50" autocomplete="family-name"
                             value="<?= htmlspecialchars($formLast) ?>" required>
+                        <p class="dm-hint">Letters only (spaces, apostrophes, periods and hyphens allowed). Up to 4 words and 50 characters each.</p>
                     </div>
                     <div class="dm-field">
                         <label for="input-email">Email Address</label>
@@ -162,11 +160,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
         </div>
     </div>
 
-    <!-- CONFIRM CHANGES -->
+    <!-- CONFIRM CHANGES (the title already asks the question, so the icon is a save icon instead of a second "?") -->
     <div class="dm-overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-hidden="true">
         <div class="dm-modal">
             <div class="dm-scroll dm-center">
-                <div class="dm-badge"><i class="bi bi-question-lg"></i></div>
+                <div class="dm-badge"><i class="bi bi-floppy"></i></div>
                 <h3 class="dm-title" id="confirmTitle">Save Changes?</h3>
                 <p class="dm-text">Are you sure you want to update your profile information?</p>
                 <form method="POST" action="">
@@ -196,13 +194,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
     </div>
 
     <script src="/Dormonitory/assets/js/modals.js"></script>
+    <script src="/Dormonitory/assets/js/input-rules.js"></script>
     <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const first = document.getElementById('input-first-name');
             const last = document.getElementById('input-last-name');
             const errorBox = document.getElementById('editError');
-            const namePattern = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]*$/u;
 
             // Drop ?success=1 so a refresh does not show the "saved" dialog again
             if (location.search.includes('success=')) history.replaceState(null, '', location.pathname);
@@ -212,14 +210,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                 DM.open('editModal');
             });
 
-            // Step 1: validate, then ask for confirmation
+            // Step 1: validate (same rules as the server), then ask for confirmation
             document.getElementById('profile-edit-form').addEventListener('submit', (e) => {
                 e.preventDefault();
-                const f = first.value.trim();
-                const l = last.value.trim();
-                let msg = '';
-                if (!f || !l) msg = 'First and last name are required.';
-                else if (!namePattern.test(f) || !namePattern.test(l)) msg = 'Names can only contain letters, spaces, apostrophes, periods and hyphens.';
+                const f = DMRules.formatName(first.value);
+                const l = DMRules.formatName(last.value);
+                first.value = f;
+                last.value = l;
+                const msg = DMRules.nameError(f, 'First name') || DMRules.nameError(l, 'Last name');
                 if (msg) {
                     errorBox.textContent = msg;
                     errorBox.classList.add('visible');

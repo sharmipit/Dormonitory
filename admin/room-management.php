@@ -10,6 +10,7 @@ require_once '../config/session.php';
 $isAjax = isset($_GET['ajax_view']) || (($_POST['action'] ?? '') === 'delete_room');
 require_admin($isAjax);
 require_once '../config/db.php';
+require_once '../config/format.php';
 
 function e($v): string
 {
@@ -55,12 +56,13 @@ if (isset($_GET['ajax_view'])) {
 ========================= */
 $addError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_room') {
-  $room_number = trim((string) ($_POST['room_number'] ?? ''));
+  // Tidy first (spaces, upper case), then check: letters, numbers, spaces and hyphens only
+  $room_number = clean_room($_POST['room_number'] ?? '');
   $room_type = trim((string) ($_POST['room_type'] ?? ''));
   $capacity = (int) ($_POST['max_capacity'] ?? 0);
 
-  if ($room_number === '' || mb_strlen($room_number) > 20) {
-    $addError = 'Enter a room number (20 characters or fewer).';
+  if ($err = room_error($room_number)) {
+    $addError = $err;
   } elseif (!in_array($room_type, ['Single', 'Shared'], true)) {
     $addError = 'Choose a valid room type.';
   } elseif ($room_type === 'Single') {
@@ -190,7 +192,7 @@ if (($flash['type'] ?? '') === 'removed') {
         <div class="ann-topbar">
           <div class="search">
             <i class="bi bi-search"></i>
-            <input type="text" id="roomSearch" placeholder="Search room number or type..." />
+            <input type="text" id="roomSearch" data-rule="search" placeholder="Search room number or type..." aria-label="Search rooms" />
           </div>
         </div>
 
@@ -264,8 +266,9 @@ if (($flash['type'] ?? '') === 'removed') {
 
           <div class="dm-field">
             <label for="room_number_input">Room Number</label>
-            <input name="room_number" id="room_number_input" maxlength="20" required data-dm-focus
-              value="<?= $addError ? e($_POST['room_number'] ?? '') : '' ?>">
+            <input name="room_number" id="room_number_input" data-rule="room" maxlength="20" required data-dm-focus
+              value="<?= $addError ? e(clean_room($_POST['room_number'] ?? '')) : '' ?>">
+            <p class="dm-hint">Letters, numbers, spaces and hyphens only (up to 20 characters).</p>
           </div>
 
           <div class="dm-field">
@@ -346,6 +349,7 @@ if (($flash['type'] ?? '') === 'removed') {
   </div>
 
   <script src="/Dormonitory/assets/js/modals.js"></script>
+  <script src="/Dormonitory/assets/js/input-rules.js"></script>
   <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>
   <script>

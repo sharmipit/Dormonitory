@@ -81,7 +81,7 @@ function old(array $old, string $key): string
                         <label for="first_name" class="form-label">First Name</label>
                     <div class="input-group-custom">
                         <i class="bi bi-person"></i>
-                        <input type="text" class="form-control" id="first_name" name="first_name" placeholder="e.g., Juan" autocomplete="given-name" maxlength="100" value="<?= old($old, 'first_name') ?>" required>
+                        <input type="text" class="form-control" id="first_name" name="first_name" data-rule="name" placeholder="e.g., Juan" autocomplete="given-name" maxlength="50" value="<?= old($old, 'first_name') ?>" required>
                     </div>
                     <div class="invalid-feedback">First name is required.</div>
                         </div>
@@ -89,7 +89,7 @@ function old(array $old, string $key): string
                         <label for="last_name" class="form-label">Last Name</label>
                     <div class="input-group-custom">
                         <i class="bi bi-person"></i>
-                        <input type="text" class="form-control" id="last_name" name="last_name" placeholder="e.g., Dela Cruz" autocomplete="family-name" maxlength="100" value="<?= old($old, 'last_name') ?>" required>
+                        <input type="text" class="form-control" id="last_name" name="last_name" data-rule="name" placeholder="e.g., Dela Cruz" autocomplete="family-name" maxlength="50" value="<?= old($old, 'last_name') ?>" required>
                     </div>
                     <div class="invalid-feedback">Last name is required.</div>
                         </div>
@@ -98,7 +98,7 @@ function old(array $old, string $key): string
                     <label for="email" class="form-label">Email Address</label>
                     <div class="input-group-custom">
                         <i class="bi bi-envelope"></i>
-                        <input type="email" class="form-control" id="email" name="email" placeholder="username@gmail.com" autocomplete="email" maxlength="100" value="<?= old($old, 'email') ?>" required>
+                        <input type="email" class="form-control" id="email" name="email" data-rule="email" placeholder="username@gmail.com" autocomplete="email" maxlength="100" value="<?= old($old, 'email') ?>" required>
                     </div>
                     <div class="invalid-feedback">Enter a valid email address.</div>
                     </div>
@@ -144,6 +144,8 @@ function old(array $old, string $key): string
         </section>
     </main>
 
+    <!-- Input rules (names, email) run while typing; the server re-checks everything -->
+    <script src="../assets/js/input-rules.js"></script>
     <script src="../assets/js/password-toggle.js"></script>
     <script src="../assets/js/auth-captcha-modal.js"></script>
     <script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>

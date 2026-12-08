@@ -69,14 +69,14 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
                             <div class="form-row">
                                 <div class="form-group" id="nameGroup">
                                     <label for="visitorName">Visitor Name</label>
-                                    <input type="text" id="visitorName" placeholder="e.g., Juan Dela Cruz" maxlength="100" autocomplete="off" required>
-                                    <span class="error-msg">Please enter the visitor's name.</span>
+                                    <input type="text" id="visitorName" data-rule="name" placeholder="e.g., Juan Dela Cruz" maxlength="50" autocomplete="off" required>
+                                    <span class="error-msg" id="nameError">Please enter the visitor's name.</span>
                                 </div>
 
                                 <div class="form-group" id="contactGroup">
                                     <label for="contactNumber">Contact Number</label>
-                                    <input type="tel" id="contactNumber" placeholder="09XXXXXXXXX" maxlength="11" inputmode="numeric" autocomplete="off" required>
-                                    <span class="error-msg">Enter an 11-digit number starting with 09.</span>
+                                    <input type="tel" id="contactNumber" data-rule="phone" placeholder="09XXXXXXXXX" maxlength="11" inputmode="numeric" autocomplete="off" required>
+                                    <span class="error-msg" id="contactError">Enter an 11-digit number starting with 09.</span>
                                 </div>
                             </div>
 
@@ -166,6 +166,7 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
     </div>
 
     <script src="../assets/js/modals.js"></script>
+    <script src="../assets/js/input-rules.js"></script>
     <script src="../assets/js/sidebar-navbar.js"></script>
     <script>
         (() => {
@@ -249,21 +250,26 @@ $expText = $expState === 'idle' ? '30 minutes' : ($expState === 'expired' ? 'Exp
             const contactInput = $('contactNumber');
             const submitBtn = $('btnGenerate');
 
-            contactInput.addEventListener('input', () => { contactInput.value = contactInput.value.replace(/\D/g, ''); });
+            // Typing rules (letters only, digits only, limits, capitalisation) come from input-rules.js
             nameInput.addEventListener('input', () => $('nameGroup').classList.remove('error'));
             contactInput.addEventListener('input', () => $('contactGroup').classList.remove('error'));
 
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
 
-                const name = nameInput.value.trim();
-                const contact = contactInput.value.trim();
-                const nameOk = name.length > 0;
+                // Same rules as the server: tidy first, then check
+                const name = DMRules.formatName(nameInput.value);
+                const contact = DMRules.cleanPhone(contactInput.value);
+                nameInput.value = name;
+                contactInput.value = contact;
+
+                const nameMsg = DMRules.nameError(name, "Visitor's name");
                 const contactOk = /^09\d{9}$/.test(contact);
 
-                $('nameGroup').classList.toggle('error', !nameOk);
+                $('nameError').textContent = nameMsg || '';
+                $('nameGroup').classList.toggle('error', !!nameMsg);
                 $('contactGroup').classList.toggle('error', !contactOk);
-                if (!nameOk || !contactOk) return;
+                if (nameMsg || !contactOk) return;
 
                 submitBtn.disabled = true;
                 submitBtn.textContent = 'Generating...';

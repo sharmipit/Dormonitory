@@ -3,6 +3,7 @@ require_once '../config/session.php';
 require_resident();
 include('../config/db.php');
 require_once '../config/schema.php';
+require_once '../config/format.php';
 
 $search_id = (int) $_SESSION['id'];
 $firstName = $lastName = $email = $contact = $roomNumber = "";
@@ -38,23 +39,20 @@ $formLast = $lastName;
 $formContact = $contact;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
-    $newFirstName = trim((string) ($_POST['first_name'] ?? ''));
-    $newLastName = trim((string) ($_POST['last_name'] ?? ''));
-    $newContact = trim((string) ($_POST['contact_number'] ?? ''));
+    // Same tidy-up + rules as sign-up (config/format.php)
+    $newFirstName = clean_name($_POST['first_name'] ?? '');
+    $newLastName = clean_name($_POST['last_name'] ?? '');
+    $newContact = clean_phone($_POST['contact_number'] ?? '');
     $formFirst = $newFirstName;
     $formLast = $newLastName;
     $formContact = $newContact;
 
-    $namePattern = '/^[\p{L}\p{M}][\p{L}\p{M}\s.\'-]*$/u';
-    if ($newFirstName === '' || $newLastName === '' || $newContact === '') {
-        $formError = 'Please fill in all fields.';
-    } elseif (!preg_match($namePattern, $newFirstName) || !preg_match($namePattern, $newLastName)) {
-        $formError = 'Names can only contain letters, spaces, apostrophes, periods and hyphens.';
-    } elseif (mb_strlen($newFirstName) > 100 || mb_strlen($newLastName) > 100) {
-        $formError = 'Names must be 100 characters or fewer.';
-    } elseif (!preg_match('/^09\d{9}$/', $newContact)) {
-        $formError = 'Enter an 11-digit contact number starting with 09.';
-    } else {
+    $formError = name_error($newFirstName, 'First name')
+        ?? name_error($newLastName, 'Last name')
+        ?? phone_error($newContact)
+        ?? '';
+
+    if ($formError === '') {
         try {
             $dup = $pdo->prepare("SELECT COUNT(*) FROM resident WHERE contact_number = ? AND resident_id != ?");
             $dup->execute([$newContact, $search_id]);
@@ -164,18 +162,20 @@ $roomLabel = $roomNumber !== '' ? 'ROOM ' . $roomNumber : 'NO ROOM ASSIGNED';
                 <form id="profile-edit-form" novalidate>
                     <div class="dm-field">
                         <label for="input-first-name">First Name</label>
-                        <input type="text" id="input-first-name" maxlength="100" autocomplete="given-name"
+                        <input type="text" id="input-first-name" data-rule="name" maxlength="50" autocomplete="given-name"
                             value="<?= htmlspecialchars($formFirst) ?>" required data-dm-focus>
                     </div>
                     <div class="dm-field">
                         <label for="input-last-name">Last Name</label>
-                        <input type="text" id="input-last-name" maxlength="100" autocomplete="family-name"
+                        <input type="text" id="input-last-name" data-rule="name" maxlength="50" autocomplete="family-name"
                             value="<?= htmlspecialchars($formLast) ?>" required>
+                        <p class="dm-hint">Letters only (spaces, apostrophes, periods and hyphens allowed). Up to 4 words and 50 characters each.</p>
                     </div>
                     <div class="dm-field">
                         <label for="input-contact">Contact Number</label>
-                        <input type="tel" id="input-contact" maxlength="11" inputmode="numeric" placeholder="09XXXXXXXXX"
+                        <input type="tel" id="input-contact" data-rule="phone" maxlength="11" inputmode="numeric" placeholder="09XXXXXXXXX"
                             autocomplete="tel" value="<?= htmlspecialchars($formContact) ?>" required>
+                        <p class="dm-hint">11 digits starting with 09.</p>
                     </div>
                     <div class="dm-actions">
                         <button type="button" class="dm-btn is-ghost" data-dm-close>Cancel</button>
@@ -186,11 +186,11 @@ $roomLabel = $roomNumber !== '' ? 'ROOM ' . $roomNumber : 'NO ROOM ASSIGNED';
         </div>
     </div>
 
-    <!-- CONFIRM CHANGES -->
+    <!-- CONFIRM CHANGES (the title already asks the question, so the icon is a save icon instead of a second "?") -->
     <div class="dm-overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-hidden="true">
         <div class="dm-modal">
             <div class="dm-scroll dm-center">
-                <div class="dm-badge"><i class="bi bi-question-lg"></i></div>
+                <div class="dm-badge"><i class="bi bi-floppy"></i></div>
                 <h3 class="dm-title" id="confirmTitle">Save Changes?</h3>
                 <p class="dm-text">Are you sure you want to update your profile details?</p>
                 <form method="POST" action="">
@@ -221,6 +221,7 @@ $roomLabel = $roomNumber !== '' ? 'ROOM ' . $roomNumber : 'NO ROOM ASSIGNED';
     </div>
 
     <script src="/Dormonitory/assets/js/modals.js"></script>
+    <script src="/Dormonitory/assets/js/input-rules.js"></script>
     <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -228,29 +229,28 @@ $roomLabel = $roomNumber !== '' ? 'ROOM ' . $roomNumber : 'NO ROOM ASSIGNED';
             const last = document.getElementById('input-last-name');
             const contact = document.getElementById('input-contact');
             const errorBox = document.getElementById('editError');
-            const namePattern = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]*$/u;
 
             // Drop ?success=1 so a refresh does not show the "saved" dialog again
             if (location.search.includes('success=')) history.replaceState(null, '', location.pathname);
-
-            // Contact number: digits only
-            contact.addEventListener('input', () => { contact.value = contact.value.replace(/\D/g, ''); });
 
             document.getElementById('open-edit-modal').addEventListener('click', () => {
                 errorBox.classList.remove('visible');
                 DM.open('editModal');
             });
 
-            // Step 1: validate, then ask for confirmation
+            // Step 1: validate (same rules as the server), then ask for confirmation
             document.getElementById('profile-edit-form').addEventListener('submit', (e) => {
                 e.preventDefault();
-                const f = first.value.trim();
-                const l = last.value.trim();
-                const c = contact.value.trim();
-                let msg = '';
-                if (!f || !l || !c) msg = 'Please fill in all fields.';
-                else if (!namePattern.test(f) || !namePattern.test(l)) msg = 'Names can only contain letters, spaces, apostrophes, periods and hyphens.';
-                else if (!/^09\d{9}$/.test(c)) msg = 'Enter an 11-digit contact number starting with 09.';
+                const f = DMRules.formatName(first.value);
+                const l = DMRules.formatName(last.value);
+                const c = DMRules.cleanPhone(contact.value);
+                first.value = f;
+                last.value = l;
+                contact.value = c;
+
+                let msg = DMRules.nameError(f, 'First name') || DMRules.nameError(l, 'Last name');
+                if (!msg && !c) msg = 'Contact number is required.';
+                else if (!msg && !/^09\d{9}$/.test(c)) msg = 'Enter a valid 11-digit contact number starting with 09.';
                 if (msg) {
                     errorBox.textContent = msg;
                     errorBox.classList.add('visible');

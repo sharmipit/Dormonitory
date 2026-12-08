@@ -3,10 +3,12 @@
 ini_set('display_errors', 0); // never show database details in the browser
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
+date_default_timezone_set('Asia/Manila'); // same clock as the database session (+08:00)
 require_once '../config/session.php';
 require_admin();
 require_once '../config/db.php';
 require_once '../config/schema.php';
+require_once '../config/format.php';
 
 // Adds resident.archived_at the first time this page loads (nothing happens if it already exists)
 $archiveReady = ensure_archive_column($pdo);
@@ -15,6 +17,49 @@ $archiveReady = ensure_archive_column($pdo);
 function e($v): string
 {
   return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * "3 days ago", "2 months ago"... for the Last Movement column.
+ * A bare clock time is misleading for residents who have not moved in days or months,
+ * so the column shows the date plus this relative hint.
+ */
+function time_ago(string $timestamp): string
+{
+  $tz = new DateTimeZone('Asia/Manila');
+  $then = new DateTime($timestamp, $tz);
+  $now = new DateTime('now', $tz);
+  $seconds = max(0, $now->getTimestamp() - $then->getTimestamp());
+
+  if ($seconds < 60) {
+    return 'Just now';
+  }
+  if ($seconds < 3600) {
+    $m = intdiv($seconds, 60);
+    return $m . ' min' . ($m > 1 ? 's' : '') . ' ago';
+  }
+
+  $days = (int) (clone $then)->setTime(0, 0)->diff((clone $now)->setTime(0, 0))->days;
+  if ($days === 0) {
+    $h = intdiv($seconds, 3600);
+    return $h . ' hr' . ($h > 1 ? 's' : '') . ' ago';
+  }
+  if ($days === 1) {
+    return 'Yesterday';
+  }
+  if ($days < 7) {
+    return $days . ' days ago';
+  }
+
+  $iv = $then->diff($now);
+  if ($iv->y > 0) {
+    return $iv->y . ' year' . ($iv->y > 1 ? 's' : '') . ' ago';
+  }
+  if ($iv->m > 0) {
+    return $iv->m . ' month' . ($iv->m > 1 ? 's' : '') . ' ago';
+  }
+  $w = intdiv($days, 7);
+  return $w . ' week' . ($w > 1 ? 's' : '') . ' ago';
 }
 
 /** The status filters the list understands (anything else falls back to "active") */
@@ -31,7 +76,7 @@ function back_to_list(): void
 {
   $query = http_build_query([
     'page' => max(1, (int) ($_GET['page'] ?? 1)),
-    'search' => (string) ($_GET['search'] ?? ''),
+    'search' => clean_search($_GET['search'] ?? ''),
     'status' => current_status_filter(),
   ]);
   header("Location: " . $_SERVER['PHP_SELF'] . "?" . $query);
@@ -155,8 +200,8 @@ try {
 // ─── Pagination, search and status filter ────────────────────
 $perPage = 8;
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$search = trim((string) ($_GET['search'] ?? ''));
-$searchLike = "%$search%";
+$search = clean_search($_GET['search'] ?? '');
+$searchLike = '%' . like_escape($search) . '%';
 $status = current_status_filter();
 $totalRows = 0;
 $totalPages = 1;
@@ -292,8 +337,8 @@ if ($loadError) {
           <form method="GET" action="" class="search-form" id="filterForm">
             <div class="search">
               <i class="bi bi-search"></i>
-              <input type="text" name="search" id="searchInput" placeholder="Search by name or ID..."
-                value="<?= e($search) ?>" autocomplete="off" />
+              <input type="text" name="search" id="searchInput" data-rule="search" placeholder="Search by name or ID..."
+                value="<?= e($search) ?>" autocomplete="off" aria-label="Search residents" />
             </div>
 
             <select name="status" id="statusFilter" class="ui-select" data-ui="filter" aria-label="Filter by status">
@@ -335,8 +380,11 @@ if ($loadError) {
                 $state = $isArchived ? 'archived' : $live;
                 $statusClass = 'resident-' . $state;
                 $statusLabel = strtoupper($state);
-                $time = $r['last_movement'] ? date('h:i A', strtotime($r['last_movement'])) : '—';
-                $fullTime = $r['last_movement'] ? date('M d, Y h:i A', strtotime($r['last_movement'])) : '—';
+                // Last movement: show the DATE (and how long ago), not a bare clock time
+                $hasMove = !empty($r['last_movement']);
+                $moveDate = $hasMove ? date('M d, Y', strtotime($r['last_movement'])) : '';
+                $moveAgo = $hasMove ? time_ago($r['last_movement']) : '';
+                $fullTime = $hasMove ? date('M d, Y h:i A', strtotime($r['last_movement'])) : 'No movement yet';
                 $archivedOn = $isArchived ? date('M d, Y h:i A', strtotime($r['archived_at'])) : '';
                 $room = $r['room_number'] ?? '—';
                 // One JSON blob per row; the script below reads it, so names with quotes never break anything
@@ -352,7 +400,7 @@ if ($loadError) {
                   'archivedOn' => $archivedOn,
                   'room' => $room,
                   'roomId' => $r['assigned_room_id'] !== null ? (int) $r['assigned_room_id'] : null,
-                  'movement' => $fullTime,
+                  'movement' => $hasMove ? $fullTime . ' (' . $moveAgo . ')' : $fullTime,
                 ];
                 ?>
                 <tr class="clickable-row" data-r="<?= e(json_encode($payload)) ?>">
@@ -368,8 +416,17 @@ if ($loadError) {
                   <td title="<?= e($room) ?>"><?= e($room) ?></td>
                   <td title="<?= e($r['contact_number']) ?>"><?= e($r['contact_number']) ?></td>
                   <td><span class="resident-status <?= e($statusClass) ?>"><?= e($statusLabel) ?></span></td>
-                  <td>
-                    <div class="time"><i class="bi bi-clock"></i> <?= e($time) ?></div>
+                  <td title="<?= e($fullTime) ?>">
+                    <?php if ($hasMove): ?>
+                      <div class="movement">
+                        <span class="movement-date"><?= e($moveDate) ?></span>
+                        <span class="movement-ago"><?= e($moveAgo) ?></span>
+                      </div>
+                    <?php else: ?>
+                      <div class="movement">
+                        <span class="movement-date is-none">No movement yet</span>
+                      </div>
+                    <?php endif; ?>
                   </td>
                   <td class="actions">
                     <div class="actions-wrap">
@@ -530,6 +587,7 @@ if ($loadError) {
   </div>
 
   <script src="/Dormonitory/assets/js/modals.js"></script>
+  <script src="/Dormonitory/assets/js/input-rules.js"></script>
   <script src="/Dormonitory/assets/js/dm-select.js"></script>
   <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>
 

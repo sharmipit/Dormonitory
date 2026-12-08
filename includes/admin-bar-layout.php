@@ -26,7 +26,7 @@ $avatar = profile_picture_for($pdo, 'admin', $adminId);
 <div class="navbar" id="navbar">
   <div class="navbar-left">
     <button type="button" class="hamburger" id="hamburger" aria-label="Close menu" aria-controls="sidebar" aria-expanded="true">
-      <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+      <i class="bi bi-list" aria-hidden="true"></i>
     </button>
     <span class="navbar-title"></span>
   </div>

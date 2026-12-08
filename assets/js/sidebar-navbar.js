@@ -32,6 +32,9 @@ fetch(sidebarFile)
     const brand = sidebar ? sidebar.querySelector(".brand") : null;
     const icon = btn ? btn.querySelector("i") : null;
 
+    // The icon is always the hamburger; make sure it is, whatever the markup says
+    if (icon) icon.className = "bi bi-list";
+
     // Dimmed layer behind the dropdown (small screens only; CSS hides it on desktop)
     const backdrop = document.createElement("div");
     backdrop.className = "dm-nav-backdrop";
@@ -39,7 +42,7 @@ fetch(sidebarFile)
 
     const isMobile = () => mobileQuery.matches;
 
-    // Keeps the icon, the "toggled" highlight and the ARIA state in step with the menu
+    // Keeps the "toggled" colour and the ARIA state in step with the menu
     function syncToggle() {
       if (!btn || !sidebar) return;
       const mobile = isMobile();
@@ -52,14 +55,16 @@ fetch(sidebarFile)
       btn.setAttribute("aria-expanded", String(open));
       btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
       backdrop.classList.toggle("show", mobile && open);
-
-      if (icon) {
-        const name = mobile
-          ? (open ? "bi-x-lg" : "bi-list")
-          : (open ? "bi-layout-sidebar-inset" : "bi-layout-sidebar");
-        icon.className = "bi " + name;
-      }
     }
+
+    // Makes the hamburger icon lift and spring back (restarts the animation on every click)
+    function popIcon() {
+      if (!btn) return;
+      btn.classList.remove("pop");
+      void btn.offsetWidth; // force a reflow so the animation can replay
+      btn.classList.add("pop");
+    }
+    if (btn) btn.addEventListener("animationend", () => btn.classList.remove("pop"));
 
     function closeMobileMenu() {
       if (sidebar && sidebar.classList.contains("open")) {
@@ -76,6 +81,7 @@ fetch(sidebarFile)
         sidebar.classList.toggle("closed");
         document.body.classList.toggle("sidebar-closed");
       }
+      popIcon();
       syncToggle();
     };
 

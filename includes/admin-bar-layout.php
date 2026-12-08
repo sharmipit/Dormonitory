@@ -25,10 +25,8 @@ $avatar = profile_picture_for($pdo, 'admin', $adminId);
 
 <div class="navbar" id="navbar">
   <div class="navbar-left">
-    <button class="hamburger" id="hamburger" aria-label="Toggle sidebar">
-      <span></span>
-      <span></span>
-      <span></span>
+    <button type="button" class="hamburger" id="hamburger" aria-label="Close menu" aria-controls="sidebar" aria-expanded="true">
+      <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
     </button>
     <span class="navbar-title"></span>
   </div>
@@ -68,14 +66,10 @@ $avatar = profile_picture_for($pdo, 'admin', $adminId);
 
   <nav>
     <ul>
+      <li class="nav-section" role="presentation">Main Navigation</li>
       <li>
         <a href="/Dormonitory/admin/dashboard.php">
           <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
-        </a>
-      </li>
-      <li>
-        <a href="/Dormonitory/admin/admin-profile.php">
-          <i class="bi bi-person"></i><span>My Profile</span>
         </a>
       </li>
       <li>
@@ -84,15 +78,17 @@ $avatar = profile_picture_for($pdo, 'admin', $adminId);
         </a>
       </li>
       <li>
-        <a href="/Dormonitory/admin/visitor-management.php">
-          <i class="bi bi-person-badge"></i><span>Visitor Log</span>
-        </a>
-      </li>
-      <li>
         <a href="/Dormonitory/admin/room-management.php">
           <i class="bi bi-door-open"></i><span>Rooms</span>
         </a>
       </li>
+      <li>
+        <a href="/Dormonitory/admin/visitor-management.php">
+          <i class="bi bi-person-badge"></i><span>Visitor Log</span>
+        </a>
+      </li>
+
+      <li class="nav-section" role="presentation">Communication &amp; Security</li>
       <li>
         <a href="/Dormonitory/admin/announcements.php">
           <i class="bi bi-megaphone"></i><span>Announcements</span>
@@ -101,6 +97,13 @@ $avatar = profile_picture_for($pdo, 'admin', $adminId);
       <li>
         <a href="/Dormonitory/admin/security-center.php">
           <i class="bi bi-shield-exclamation"></i><span>Security Center</span>
+        </a>
+      </li>
+
+      <li class="nav-section" role="presentation">Account</li>
+      <li>
+        <a href="/Dormonitory/admin/admin-profile.php">
+          <i class="bi bi-person"></i><span>My Profile</span>
         </a>
       </li>
     </ul>

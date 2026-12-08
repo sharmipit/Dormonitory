@@ -1,5 +1,4 @@
-/* Sidebar and Navbar Styles
-   The sign-out dialog now uses the shared modal styles in components.css. */
+/* Sidebar & Navbar Styles */
 
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
@@ -19,18 +18,24 @@ body.sidebar-closed .main { left:0; }
 #sidebar-navbar .brand { width:120%; display:flex; justify-content:center; padding:0 24px 22px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 #sidebar-navbar .brand img { width:calc(100% - 48px); height:auto; transition:transform .2s ease; }
 #sidebar-navbar .brand:hover img { transform:scale(1.03); }
-#sidebar-navbar .divider { width:calc(100% - 48px); height:1px; background:rgba(255,255,255,.22); margin-bottom:20px; }
+#sidebar-navbar .divider { width:calc(100% - 48px); height:1px; background:rgba(255,255,255,.22); margin-bottom:14px; }
 #sidebar-navbar .divider-bottom { height:1px; background:rgba(255,255,255,.22); margin:14px 0; width:100%; }
 #sidebar-navbar nav { width:100%; flex:1; padding:0 14px; }
-#sidebar-navbar nav ul { list-style:none; display:flex; flex-direction:column; gap:6px; }
-#sidebar-navbar nav a { display:flex; align-items:center; gap:14px; padding:12px 18px; border-radius:12px; text-decoration:none; color:rgba(221,224,255,.8); font-family:"Inter",sans-serif; font-weight:500; transition:.2s ease; }
+/* Tight list: links sit close together; the section labels create the grouping */
+#sidebar-navbar nav ul { list-style:none; display:flex; flex-direction:column; gap:2px; }
+#sidebar-navbar nav a { display:flex; align-items:center; gap:14px; padding:10px 16px; border-radius:12px; text-decoration:none; color:rgba(221,224,255,.8); font-family:"Inter",sans-serif; font-weight:500; transition:.2s ease; }
 #sidebar-navbar nav a:hover { background:rgba(255,255,255,.08); color:#fff; }
 #sidebar-navbar nav li.active a { background:rgba(255,255,255,.15); color:#fff; font-weight:700; }
 #sidebar-navbar nav a i, #sidebar-navbar .signout-btn i { font-size:var(--shell-icon-size); color:var(--shell-icon-color); flex-shrink:0; transition:.2s; }
 #sidebar-navbar nav a i { -webkit-text-stroke:.2px; }
 #sidebar-navbar nav a:hover i, #sidebar-navbar nav li.active a i { color:var(--shell-icon-active); }
+
+/* Section labels ("Main Navigation", "Account"...) */
+#sidebar-navbar nav li.nav-section { padding:16px 16px 6px; font-size:.78rem; font-weight:700; letter-spacing:.2px; color:rgba(221,224,255,.6); cursor:default; user-select:none; }
+#sidebar-navbar nav li.nav-section:first-child { padding-top:4px; }
+
 #sidebar-navbar .sidebar-bottom { width:100%; padding:0 14px; }
-#sidebar-navbar .signout-btn { display:flex; align-items:center; gap:14px; padding:13px 16px; border-radius:12px; text-decoration:none; color:#dde0ff; font-family:"Inter",sans-serif; font-weight:600; transition:.2s; cursor:pointer; background:none; border:none; width:100%; }
+#sidebar-navbar .signout-btn { display:flex; align-items:center; gap:14px; padding:11px 16px; border-radius:12px; text-decoration:none; color:#dde0ff; font-family:"Inter",sans-serif; font-weight:600; transition:.2s; cursor:pointer; background:none; border:none; width:100%; }
 #sidebar-navbar .signout-btn:hover { background:rgba(255,80,80,.18); color:#ffb3b3; }
 #sidebar-navbar .signout-btn:hover i { color:#ffb3b3; }
 
@@ -42,8 +47,14 @@ body.sidebar-closed #sidebar-navbar .navbar { left:0; width:100%; }
 #sidebar-navbar .navbar-right { display:flex; align-items:center; gap:22px; }
 #sidebar-navbar .nav-avatar { width:40px; height:40px; border-radius:50%; overflow:hidden; background:#e5e7eb; display:flex; align-items:center; justify-content:center; cursor:pointer; }
 #sidebar-navbar .nav-avatar img { width:100%; height:100%; object-fit:cover; }
-#sidebar-navbar .hamburger { width:44px; height:44px; border:none; border-radius:12px; background:linear-gradient(145deg,#3030b6,#5959ed); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; cursor:pointer; flex-shrink:0; }
-#sidebar-navbar .hamburger span { width:22px; height:3px; background:#fff; border-radius:3px; transition:.35s ease; }
+#sidebar-navbar .hamburger { width:44px; height:44px; border:none; border-radius:12px; background:linear-gradient(145deg,#3030b6,#5959ed); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.4rem; cursor:pointer; flex-shrink:0; transition:background .2s ease, color .2s ease, box-shadow .2s ease, transform .15s ease; }
+#sidebar-navbar .hamburger i { line-height:1; pointer-events:none; }
+#sidebar-navbar .hamburger:hover { transform:translateY(-1px); box-shadow:0 6px 14px rgba(48,48,182,.32); }
+#sidebar-navbar .hamburger:active { transform:translateY(0); }
+#sidebar-navbar .hamburger:focus-visible { outline:2px solid #3030b6; outline-offset:2px; }
+/* Toggled state (set by sidebar-navbar.js): soft fill + blue ring, so you can see the menu is switched */
+#sidebar-navbar .hamburger.is-active { background:#eef0ff; color:#3030b6; box-shadow:inset 0 0 0 2px #3030b6; }
+#sidebar-navbar .hamburger.is-active:hover { background:#e0e4ff; box-shadow:inset 0 0 0 2px #3030b6, 0 6px 14px rgba(48,48,182,.18); }
 
 /* Profile dropdown */
 #sidebar-navbar .profile-modal { position:absolute; top:calc(var(--shell-navbar-h) - 5px); right:24px; width:300px; max-width:calc(100vw - 24px); background:#fff; border-radius:20px; box-shadow:0 15px 35px rgba(48,48,182,.12); padding:24px; display:none; flex-direction:column; z-index:1000; border:1px solid #f0f1f8; }
@@ -60,11 +71,28 @@ body.sidebar-closed #sidebar-navbar .navbar { left:0; width:100%; }
 #sidebar-navbar .btn-signout:hover { background:#fff5f5; color:#b91c1c !important; }
 
 /* Responsiveness */
+/* Dimmed backdrop behind the mobile menu (added to <body> by sidebar-navbar.js) */
+.dm-nav-backdrop { display:none; }
+
+/* Small screens: the sidebar turns into a dropdown list of routes that drops down under the navbar.
+   Desktop uses the .closed class; here only the .open class matters. */
 @media (max-width:900px) {
   .main { left:0; }
   #sidebar-navbar .navbar { left:0; width:100%; padding:14px 16px; }
-  #sidebar-navbar .sidebar { top:var(--shell-navbar-h); height:calc(100dvh - var(--shell-navbar-h)); padding-top:20px; z-index:998; transform:translateX(-100%); }
-  #sidebar-navbar .sidebar.closed { transform:translateX(0); box-shadow:8px 0 30px rgba(0,0,0,.25); }
+
+  .dm-nav-backdrop { display:block; position:fixed; top:var(--shell-navbar-h); left:0; right:0; bottom:0; z-index:997; background:rgba(15,23,42,.45); opacity:0; visibility:hidden; transition:opacity .25s ease, visibility 0s .25s; }
+  .dm-nav-backdrop.show { opacity:1; visibility:visible; transition-delay:0s; }
+
+  #sidebar-navbar .sidebar,
+  #sidebar-navbar .sidebar.closed { top:var(--shell-navbar-h); left:0; width:100%; height:auto; max-height:calc(100dvh - var(--shell-navbar-h)); padding:14px 14px 16px; align-items:stretch; z-index:998; border-radius:0 0 22px 22px; box-shadow:0 20px 40px rgba(0,0,0,.25); transform:translateY(-14px); opacity:0; visibility:hidden; pointer-events:none; transition:transform .28s ease, opacity .25s ease, visibility 0s .28s; }
+  #sidebar-navbar .sidebar.open { transform:none; opacity:1; visibility:visible; pointer-events:auto; transition-delay:0s; }
+
+  /* A plain list of routes: no logo block, tighter edges */
+  #sidebar-navbar .brand, #sidebar-navbar .divider { display:none; }
+  #sidebar-navbar nav { flex:none; padding:0; }
+  #sidebar-navbar nav li.nav-section:first-child { padding-top:2px; }
+  #sidebar-navbar .sidebar-bottom { padding:0; }
+
   #sidebar-navbar .profile-modal { right:12px; }
 }
 @media (max-width:480px) {

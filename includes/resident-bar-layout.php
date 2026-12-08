@@ -25,8 +25,8 @@ $avatar = profile_picture_for($pdo, 'resident', $residentId);
 
 <div class="navbar" id="navbar">
   <div class="navbar-left">
-    <button class="hamburger" id="hamburger" aria-label="Toggle sidebar">
-      <span></span><span></span><span></span>
+    <button type="button" class="hamburger" id="hamburger" aria-label="Close menu" aria-controls="sidebar" aria-expanded="true">
+      <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
     </button>
     <span class="navbar-title"></span>
   </div>
@@ -62,10 +62,13 @@ $avatar = profile_picture_for($pdo, 'resident', $residentId);
   <div class="divider"></div>
   <nav>
     <ul>
+      <li class="nav-section" role="presentation">Main Navigation</li>
       <li><a href="/Dormonitory/resident/home.php"><i class="bi bi-house"></i><span>Home</span></a></li>
-      <li><a href="/Dormonitory/resident/resident-profile.php"><i class="bi bi-person"></i><span>My Profile</span></a></li>
       <li><a href="/Dormonitory/resident/digital-key.php"><i class="bi bi-key"></i><span>Digital Key</span></a></li>
       <li><a href="/Dormonitory/resident/invite-visitor.php"><i class="bi bi-person-plus"></i><span>Invite Visitor</span></a></li>
+
+      <li class="nav-section" role="presentation">Account</li>
+      <li><a href="/Dormonitory/resident/resident-profile.php"><i class="bi bi-person"></i><span>My Profile</span></a></li>
     </ul>
   </nav>
   <div class="sidebar-bottom">

@@ -81,22 +81,25 @@ unset($point);
 $hasTrend = array_sum(array_column($trendData, 'ins')) + array_sum(array_column($trendData, 'outs')) > 0;
 $trendJson = json_encode($trendData);
 
-// ── Live Traffic: 5 latest resident movements ─────────────────────────────────
+// ── Live Traffic: 5 latest resident movements (with the details shown in the dialog) ──
 $stmt = $pdo->query("
   SELECT 
     rl.log_type,
     rl.log_time,
+    r.resident_id,
     r.first_name,
-    r.last_name
+    r.last_name,
+    rm.room_number
   FROM resident_log rl
   JOIN resident r ON rl.resident_id = r.resident_id
+  LEFT JOIN room rm ON rm.room_id = rl.room_id
   ORDER BY rl.log_time DESC
   LIMIT 5
 ");
 $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Changes the version number in the CSS link so browsers never keep an old copy of the file
-$assetVersion = '4';
+$assetVersion = '5';
 ?>
 
 <!doctype html>
@@ -221,14 +224,14 @@ $assetVersion = '4';
           </div>
         </div>
 
-        <!-- LIVE TRAFFIC CARD -->
+        <!-- LIVE TRAFFIC CARD (click a row to see the full details of that movement) -->
         <div class="traffic-card">
           <div class="traffic-header">
             <div class="traffic-title">Live Traffic Monitor</div>
             <span class="live-badge">Live Updates</span>
           </div>
 
-          <div class="traffic-list">
+          <div class="traffic-list" id="trafficList">
             <?php if (empty($liveTraffic)): ?>
               <div class="dm-empty is-compact">
                 <div class="dm-empty-icon"><i class="bi bi-door-closed"></i></div>
@@ -238,13 +241,26 @@ $assetVersion = '4';
             <?php else: ?>
               <?php foreach ($liveTraffic as $entry): ?>
                 <?php
-                $name = htmlspecialchars($entry['first_name'] . ' ' . $entry['last_name']);
-                $time = date('h:i A', strtotime($entry['log_time']));
-                $type = strtolower($entry['log_type']);
+                $fullName = trim($entry['first_name'] . ' ' . $entry['last_name']);
+                $name = htmlspecialchars($fullName);
+                $ts = strtotime($entry['log_time']);
+                $time = date('h:i A', $ts);
+                $type = strtolower($entry['log_type']) === 'inside' ? 'inside' : 'outside';
                 $badgeClass = $type === 'inside' ? 'status-inside' : 'status-outside';
                 $badgeText = strtoupper($type);
+                // One JSON blob per row; the script below reads it, so names with quotes never break anything
+                $payload = [
+                  'name' => $fullName,
+                  'residentId' => (int) $entry['resident_id'],
+                  'room' => $entry['room_number'] ?? '',
+                  'type' => $type,
+                  'date' => date('M d, Y', $ts),
+                  'time' => $time,
+                ];
                 ?>
-                <div class="traffic-item">
+                <div class="traffic-item" tabindex="0" role="button"
+                  aria-label="View details of <?= htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8') ?>"
+                  data-t="<?= htmlspecialchars(json_encode($payload), ENT_QUOTES, 'UTF-8') ?>">
                   <div class="ui-avatar"><i class="bi bi-person-fill"></i></div>
                   <div class="person-info">
                     <div class="person-name"><?= $name ?></div>
@@ -257,6 +273,33 @@ $assetVersion = '4';
           </div>
         </div>
 
+      </div>
+    </div>
+  </div>
+
+  <!-- TRAFFIC DETAILS MODAL (read only) -->
+  <div class="dm-overlay" id="trafficModal" role="dialog" aria-modal="true" aria-labelledby="tm_name" aria-hidden="true">
+    <div class="dm-modal">
+      <div class="dm-scroll">
+        <div class="dm-head">
+          <div class="dm-badge"><i class="bi bi-person-fill"></i></div>
+          <div>
+            <h3 class="dm-title" id="tm_name">Resident</h3>
+            <p class="dm-sub" id="tm_sub">ID: —</p>
+          </div>
+          <button type="button" class="dm-x" data-dm-close aria-label="Close">&times;</button>
+        </div>
+        <dl class="dm-rows">
+          <div class="dm-row"><dt>Resident</dt><dd id="tm_resident">—</dd></div>
+          <div class="dm-row"><dt>Resident ID</dt><dd id="tm_id">—</dd></div>
+          <div class="dm-row"><dt>Room</dt><dd id="tm_room">—</dd></div>
+          <div class="dm-row"><dt>Movement</dt><dd id="tm_type">—</dd></div>
+          <div class="dm-row"><dt>Date</dt><dd id="tm_date">—</dd></div>
+          <div class="dm-row"><dt>Time</dt><dd id="tm_time">—</dd></div>
+        </dl>
+        <div class="dm-actions">
+          <button type="button" class="dm-btn is-primary" data-dm-close>Close</button>
+        </div>
       </div>
     </div>
   </div>
@@ -413,6 +456,42 @@ $assetVersion = '4';
         }
       });
     }
+
+    // ── Live Traffic details dialog ─────────────────────────
+    const $ = (id) => document.getElementById(id);
+    const dash = (v) => (v && String(v).trim() ? v : '—');
+
+    function openTraffic(d) {
+      $('tm_name').textContent = d.name;
+      $('tm_sub').textContent = 'ID: ' + d.residentId;
+      $('tm_resident').textContent = d.name;
+      $('tm_id').textContent = d.residentId;
+      $('tm_room').textContent = d.room ? 'Room ' + d.room : '—';
+      $('tm_date').textContent = dash(d.date);
+      $('tm_time').textContent = dash(d.time);
+
+      // Same badge look as the rest of the system
+      const badge = document.createElement('span');
+      badge.className = 'ui-badge ' + (d.type === 'inside' ? 'is-ok' : 'is-bad');
+      badge.textContent = d.type === 'inside' ? 'Entered (Inside)' : 'Exited (Outside)';
+      $('tm_type').replaceChildren(badge);
+
+      DM.open('trafficModal');
+    }
+
+    // Clicking (or pressing Enter / Space on) a row opens its details
+    const trafficList = $('trafficList');
+    trafficList.addEventListener('click', (e) => {
+      const item = e.target.closest('.traffic-item[data-t]');
+      if (item) openTraffic(JSON.parse(item.dataset.t));
+    });
+    trafficList.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const item = e.target.closest('.traffic-item[data-t]');
+      if (!item) return;
+      e.preventDefault();
+      openTraffic(JSON.parse(item.dataset.t));
+    });
 
     // The PDF arrives as a download, so this page stays open: close the form and confirm it worked.
     // The browser only fires "submit" when the form is valid (a report type is chosen).

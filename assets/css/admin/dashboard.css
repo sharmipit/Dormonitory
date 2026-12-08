@@ -1,62 +1,81 @@
-/* Admin dashboard */
+/* Admin Dashboard */
 
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-body { font-family:"Inter",sans-serif; background:#f0f1f8; min-height:100vh; color:#3e4755; }
+body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; color:#1b2559; -webkit-font-smoothing:antialiased; }
+button, input, select, textarea { font-family:inherit; }
 
-.pg-dash { --bg-card:#fff; --bg-button:#f4f5fb; --accent:#3030b6; --accent-light:#e8e9f8; --text-primary:#3e4755; --text-secondary:#9e9a9a; --shadow-btn:0 2px 8px rgba(60,65,168,.2); --radius-btn:12px; }
-.pg-dash .greeting-card, .pg-dash .quick-actions-card, .pg-dash .chart-card, .pg-dash .traffic-card { background:var(--bg-card); border-radius:25px; box-shadow:0 10px 30px rgba(0,0,0,.03); padding:2rem; }
-.pg-dash .greeting-card { margin-bottom:20px; }
-.pg-dash .greeting-card h1 { font-size:1.75rem; font-weight:700; color:var(--text-primary); margin-bottom:4px; letter-spacing:-.5px; }
-.pg-dash .greeting-card p, .pg-dash .chart-subtitle { color:#a3aed0; font-size:.95rem; }
-.pg-dash .quick-actions-card h2 { font-size:1rem; font-weight:700; color:var(--text-primary); margin-bottom:20px; letter-spacing:-.01em; }
-.pg-dash .actions-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; }
-.pg-dash .quick-action-link { text-decoration:none; color:inherit; }
-.pg-dash .action-btn { display:flex; align-items:center; gap:12px; background:var(--bg-button); border:none; border-radius:var(--radius-btn); padding:16px 18px; cursor:pointer; font-size:.875rem; font-weight:600; color:var(--text-primary); box-shadow:var(--shadow-btn); transition:background .18s ease, transform .15s ease, box-shadow .18s ease; white-space:nowrap; width:100%; overflow:hidden; text-overflow:ellipsis; }
-.pg-dash .action-btn:hover { background:var(--accent-light); transform:translateY(-2px); box-shadow:0 6px 16px rgba(60,65,168,.13); }
-.pg-dash .action-btn:active { transform:translateY(0); box-shadow:var(--shadow-btn); }
-.pg-dash .icon-placeholder { width:36px; height:36px; background:var(--accent); color:#fff; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:1rem; }
+.pg-dash { --accent:#3030b6; --text-main:#1b2559; --text-muted:#a3aed0; --card-shadow:0 10px 30px rgba(0,0,0,.03); }
+.pg-dash .main { padding:1.5rem 2.5rem; }
 
-.pg-dash .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1.5rem; margin:24px 0 2rem; }
-.pg-dash .stat-card { background:linear-gradient(to bottom,#4949ff,#3030b6); border-radius:20px; padding:1.25rem; color:#fff; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 4px 20px rgba(48,48,182,.25); position:relative; overflow:hidden; min-height:130px; }
-.pg-dash .stat-top, .pg-dash .stat-bottom { display:flex; align-items:center; gap:10px; }
-.pg-dash .stat-left { display:flex; flex-direction:column; justify-content:space-between; height:100%; }
-.pg-dash .stat-icon { width:34px; height:34px; border-radius:10px; background:rgba(226,197,197,.18); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:16px; }
-.pg-dash .stat-label { font-size:13px; font-weight:500; opacity:.88; line-height:1.3; }
-.pg-dash .stat-value { font-size:2.2rem; font-weight:700; letter-spacing:-1px; line-height:1; }
-.pg-dash .stat-badge { position:absolute; right:16px; bottom:16px; display:inline-flex; align-items:center; background:rgba(255,255,255,.18); border-radius:20px; padding:3px 10px; font-size:11.5px; font-weight:500; width:fit-content; max-width:calc(100% - 32px); }
-.pg-dash .stat-deco { position:absolute; right:16px; top:50%; transform:translateY(-60%); font-size:52px; opacity:.18; color:#fff; line-height:1; pointer-events:none; padding-bottom:10px; }
+/* ───────── Shared card look ───────── */
+.pg-dash .welcome-card, .pg-dash .chart-card, .pg-dash .traffic-card { background:#fff; border-radius:25px; padding:2rem; box-shadow:var(--card-shadow); }
 
-.pg-dash .main-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr)); gap:1.5rem; margin-top:1.5rem; }
-.pg-dash .chart-card { min-width:0; width:100%; }
-.pg-dash .chart-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:24px; }
-.pg-dash .chart-title { font-size:18px; font-weight:700; color:var(--text-primary); }
-.pg-dash .chart-subtitle { margin-top:2px; }
-.pg-dash .chart-wrap { position:relative; height:320px; width:100%; }
+/* ───────── Greeting + quick actions (one card) ───────── */
+.pg-dash .welcome-card h1 { font-size:1.75rem; font-weight:700; letter-spacing:-.5px; }
+.pg-dash .welcome-card p { margin-top:8px; font-size:.95rem; color:var(--text-muted); }
+.pg-dash .welcome-divider { height:1px; margin:1.5rem 0; background:#eceff9; }
+
+.pg-dash .actions-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; }
+/* Flat buttons: no shadows, just a soft fill and a border that turns brand blue on hover */
+.pg-dash .action-btn { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:14px 16px; background:#f8faff; border:1px solid #edf0fa; border-radius:16px; color:var(--text-main); font-size:.9rem; font-weight:600; line-height:1.2; text-align:left; text-decoration:none; cursor:pointer; transition:background .2s ease, border-color .2s ease, transform .2s ease; }
+.pg-dash .action-btn:hover { background:#f0f4ff; border-color:var(--accent); transform:translateY(-2px); }
+.pg-dash .action-btn:active { transform:translateY(0); }
+.pg-dash .action-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.pg-dash .action-icon { width:38px; height:38px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:10px; background:var(--accent); color:#fff; font-size:1.05rem; }
+.pg-dash .action-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* ───────── Stat cards: every card has the same size and layout, so changing content never breaks them ───────── */
+.pg-dash .stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.5rem; margin-top:1.5rem; }
+.pg-dash .stat-card { position:relative; display:flex; flex-direction:column; gap:.9rem; min-width:0; min-height:160px; padding:1.4rem; overflow:hidden; border-radius:20px; background:linear-gradient(to bottom,#4949ff,#3030b6); color:#fff; box-shadow:0 4px 20px rgba(48,48,182,.22); transition:transform .25s ease, box-shadow .25s ease; }
+.pg-dash .stat-card:hover { transform:translateY(-5px); box-shadow:0 14px 30px rgba(48,48,182,.34); }
+.pg-dash .stat-head { position:relative; z-index:1; display:flex; align-items:center; gap:10px; min-width:0; }
+.pg-dash .stat-icon { width:36px; height:36px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:10px; background:rgba(255,255,255,.18); font-size:1rem; }
+.pg-dash .stat-label { min-width:0; font-size:.9rem; font-weight:500; line-height:1.3; opacity:.9; }
+.pg-dash .stat-value { position:relative; z-index:1; font-size:2.2rem; font-weight:700; letter-spacing:-1px; line-height:1; }
+/* The badge sits in the normal flow under the number (never on top of it) and wraps if the text is long */
+.pg-dash .stat-badge { position:relative; z-index:1; align-self:flex-start; max-width:100%; margin-top:auto; padding:4px 12px; border-radius:20px; background:rgba(255,255,255,.18); font-size:.75rem; font-weight:500; line-height:1.35; }
+.pg-dash .stat-deco { position:absolute; top:-8px; right:-6px; z-index:0; font-size:5.5rem; line-height:1; color:#fff; opacity:.1; pointer-events:none; transition:transform .35s ease, opacity .35s ease; }
+.pg-dash .stat-card:hover .stat-deco { transform:scale(1.08) rotate(-4deg); opacity:.16; }
+
+/* ───────── Chart + live traffic ───────── */
+.pg-dash .main-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:1.5rem; margin-top:1.5rem; }
+.pg-dash .chart-card, .pg-dash .traffic-card { min-width:0; }
+.pg-dash .chart-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
+.pg-dash .chart-title, .pg-dash .traffic-title { font-size:1.25rem; font-weight:700; }
+.pg-dash .chart-subtitle { margin-top:4px; font-size:.95rem; color:var(--text-muted); }
+.pg-dash .chart-wrap { position:relative; width:100%; height:320px; }
 .pg-dash .chart-wrap canvas { width:100% !important; height:100% !important; }
-.pg-dash .traffic-card { min-width:0; }
-.pg-dash .traffic-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:20px; }
-.pg-dash .traffic-title { font-size:18px; font-weight:700; }
-.pg-dash .live-badge { background:var(--accent); color:#fff; font-size:11.5px; font-weight:600; border-radius:20px; padding:4px 12px; letter-spacing:.2px; white-space:nowrap; }
+
+.pg-dash .traffic-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:1.5rem; }
+.pg-dash .live-badge { padding:5px 12px; border-radius:20px; background:var(--accent); color:#fff; font-size:.75rem; font-weight:600; letter-spacing:.2px; white-space:nowrap; }
 .pg-dash .traffic-list { display:flex; flex-direction:column; gap:10px; }
-.pg-dash .traffic-item { display:flex; align-items:center; gap:14px; background:#f8faff; border:1px solid #f1f4f9; border-radius:20px; padding:14px 16px; }
+.pg-dash .traffic-item { display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:20px; background:#f8faff; border:1px solid #f1f4f9; transition:background .2s ease, transform .2s ease; }
+.pg-dash .traffic-item:hover { background:#f0f4ff; transform:translateY(-2px); }
 .pg-dash .person-info { flex:1; min-width:0; }
-.pg-dash .person-name { font-size:14px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.pg-dash .person-meta { font-size:12px; color:var(--text-secondary); margin-top:2px; }
-.pg-dash .status-tag { font-size:11px; font-weight:700; border-radius:20px; padding:4px 10px; letter-spacing:.3px; flex-shrink:0; }
+.pg-dash .person-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1rem; font-weight:700; }
+.pg-dash .person-meta { margin-top:2px; font-size:.85rem; color:var(--text-muted); }
+.pg-dash .status-tag { flex-shrink:0; padding:5px 12px; border-radius:20px; font-size:.75rem; font-weight:700; letter-spacing:.3px; }
 .pg-dash .status-tag.status-inside { background:#e6f9f0; color:#1a9e5c; }
 .pg-dash .status-tag.status-outside { background:#fdeaea; color:#d94040; }
 
-@media (max-width:1200px) { .pg-dash .stat-deco { font-size:4rem; opacity:.05; } .pg-dash .stat-value { font-size:1.8rem; } }
-@media (max-width:992px) { .pg-dash .main-grid { grid-template-columns:1fr; } }
-@media (max-width:768px) {
-  .pg-dash .main { padding:16px; }
-  .pg-dash .greeting-card, .pg-dash .quick-actions-card, .pg-dash .chart-card, .pg-dash .traffic-card { padding:1.25rem; border-radius:20px; }
-  .pg-dash .greeting-card h1 { font-size:1.4rem; }
+/* ───────── Responsive ───────── */
+@media (max-width:1200px) {
+  .pg-dash .stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:992px) {
+  .pg-dash .main { padding:1.5rem; }
+  .pg-dash .main-grid { grid-template-columns:1fr; }
+}
+@media (max-width:600px) {
+  .pg-dash .main { padding:1rem; }
+  .pg-dash .welcome-card, .pg-dash .chart-card, .pg-dash .traffic-card { padding:1.25rem; }
+  .pg-dash .welcome-card h1 { font-size:1.5rem; }
+  .pg-dash .actions-grid { grid-template-columns:1fr; }
   .pg-dash .stat-grid { grid-template-columns:1fr; gap:1rem; }
-  .pg-dash .stat-card { padding:1rem; }
-  .pg-dash .stat-label { font-size:.85rem; line-height:1.2; }
-  .pg-dash .stat-value { font-size:2rem; }
-  .pg-dash .stat-deco { display:none; }
+  .pg-dash .stat-card { min-height:0; }
   .pg-dash .chart-wrap { height:260px; }
 }
-@media (max-width:480px) { .pg-dash .actions-grid { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) {
+  .pg-dash .action-btn, .pg-dash .stat-card, .pg-dash .stat-deco, .pg-dash .traffic-item { transition:none; }
+  .pg-dash .action-btn:hover, .pg-dash .stat-card:hover, .pg-dash .traffic-item:hover { transform:none; }
+}

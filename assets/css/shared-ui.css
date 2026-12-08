@@ -1,7 +1,4 @@
-/* Shared UI
-   Loaded by every admin/resident page that has a table, a dropdown or status badges.
-   Every class here starts with "ui-" so nothing can collide with page styles, components.css or the shell.
-   Font: Inter (the <link> to Google Fonts sits in each page's <head>). */
+/* Shared UI */
 
 body { font-family: "Inter", system-ui, sans-serif; }
 button, input, select, textarea { font-family: inherit; }
@@ -48,9 +45,12 @@ button, input, select, textarea { font-family: inherit; }
 .ui-sel--filter .ui-sel-btn { height: 42px; border-radius: 50px; padding: 0 10px 0 20px; background: #f4f5fb; font-size: .875rem; font-weight: 600; }
 .ui-sel--filter .ui-sel-btn:focus-visible, .ui-sel--filter.is-open .ui-sel-btn { background: #fff; }
 
-/* The list is appended to <body> so no card or dialog can clip it */
-.ui-sel-menu { position: fixed; z-index: 100000; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: 280px; overflow-y: auto; padding: 6px; background: #fff; border: 1px solid #e8e9f8; border-radius: 14px; box-shadow: 0 16px 40px rgba(30, 30, 80, .18), 0 2px 6px rgba(30, 30, 80, .06); font-family: "Inter", system-ui, sans-serif; animation: ui-sel-in .14s ease-out; }
+/* The list is appended to <body> so no card or dialog can clip it.
+   The card itself never scrolls (overflow hidden clips to the rounded corners); the options scroll inside
+   .ui-sel-scroll, so the slim scrollbar sits fully inside the card with space around it. */
+.ui-sel-menu { position: fixed; z-index: 100000; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 5px 6px 0; overflow: hidden; background: #fff; border: 1px solid #e8e9f8; border-radius: 14px; box-shadow: 0 16px 40px rgba(30, 30, 80, .18), 0 2px 6px rgba(30, 30, 80, .06); font-family: "Inter", system-ui, sans-serif; animation: ui-sel-in .14s ease-out; }
 .ui-sel-menu[hidden] { display: none; }
+.ui-sel-scroll { box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 0 6px; }
 @keyframes ui-sel-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .ui-sel-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; font-size: .9rem; font-weight: 500; color: #3e4755; cursor: pointer; transition: background .12s, color .12s; }
 .ui-sel-opt + .ui-sel-opt { margin-top: 2px; }

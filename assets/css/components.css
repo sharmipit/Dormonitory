@@ -1,7 +1,4 @@
-/* Shared components
-   Loaded by every portal page (after sidebar-navbar-styles.css, before the page's own stylesheet).
-   Everything is prefixed "dm-" so it cannot collide with page-level class names.
-   Contains: slim scrollbars, modals, empty states. */
+/* Shared Components */
 
 /* ---------- Slim scrollbars (same look on every page) ---------- */
 ::-webkit-scrollbar { width:6px; height:6px; }
@@ -73,7 +70,12 @@
 .dm-field input:focus, .dm-field select:focus { border-color:#3030b6; }
 .dm-field input:read-only, .dm-field input:disabled { background:#f8faff; color:#8f9bb3; cursor:not-allowed; }
 .dm-field.has-error input, .dm-field.has-error select { border-color:#dc2626; }
-.dm-hint { margin:0; font-size:.82rem; color:#8f9bb3; }
+
+/* Hints stay hidden until the user types in / changes the field (modals.js adds .is-touched) */
+.dm-hint { display:none; margin:0; font-size:.82rem; color:#8f9bb3; }
+.dm-field.is-touched .dm-hint { display:block; animation:dmHintIn .18s ease-out; }
+@keyframes dmHintIn { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:none; } }
+
 .dm-field-error { display:none; font-size:.84rem; font-weight:600; color:#dc2626; }
 .dm-field.has-error .dm-field-error { display:block; }
 .dm-alert { display:none; margin-bottom:1rem; padding:12px 16px; border:1px solid #fecaca; border-radius:14px; background:#fff5f5; color:#dc2626; font-size:.9rem; font-weight:600; }
@@ -106,4 +108,4 @@
   .dm-actions { flex-direction:column-reverse; }
   .dm-hero { height:170px; }
 }
-@media (prefers-reduced-motion:reduce) { .dm-modal { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .dm-modal, .dm-field.is-touched .dm-hint { animation:none; } }

@@ -143,6 +143,9 @@ if (!$loadError) {
 
 $hasDates = $from !== null && $to !== null;
 $filtered = $search !== '' || $hasDates;
+
+// Changes the version number in the CSS/JS links so browsers never keep an old copy of the files
+$assetVersion = '3';
 ?>
 
 <!doctype html>
@@ -157,10 +160,22 @@ $filtered = $search !== '' || $hasDates;
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
-  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css" />
-  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css?v=<?= $assetVersion ?>" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css?v=<?= $assetVersion ?>" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/calendar.css" />
-  <link rel="stylesheet" href="/Dormonitory/assets/css/admin/visitor-management.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/admin/visitor-management.css?v=<?= $assetVersion ?>" />
+
+  <!-- Search + calendar sit side by side, packed to the left (written here so it can never be served from an old cached file) -->
+  <style>
+    .pg-vis .top-bar { display: flex !important; justify-content: flex-start !important; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .pg-vis .top-bar .search-form { display: flex !important; flex: 0 1 auto !important; justify-content: flex-start !important; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 auto 0 0 !important; width: auto !important; max-width: 100%; }
+    .pg-vis .top-bar .search-form .dm-cal-field { flex: 0 0 auto; margin: 0 !important; }
+    @media (max-width: 768px) {
+      .pg-vis .top-bar { flex-direction: column; align-items: stretch; }
+      .pg-vis .top-bar .search-form { flex-direction: column; align-items: stretch; width: 100% !important; margin: 0 !important; }
+      .pg-vis .top-bar .search-form .search { width: 100%; }
+    }
+  </style>
 </head>
 
 <body>
@@ -317,7 +332,7 @@ $filtered = $search !== '' || $hasDates;
     </div>
   </div>
 
-  <script src="/Dormonitory/assets/js/modals.js"></script>
+  <script src="/Dormonitory/assets/js/modals.js?v=<?= $assetVersion ?>"></script>
   <script src="/Dormonitory/assets/js/input-rules.js"></script>
   <script src="/Dormonitory/assets/js/dm-calendar.js"></script>
   <script src="/Dormonitory/assets/js/sidebar-navbar.js"></script>

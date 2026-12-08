@@ -1,8 +1,5 @@
-/* Shared modal behaviour for every .dm-overlay on the portal pages.
-   - DM.open(idOrElement, focusEl?) / DM.close(idOrElement)
-   - any element with [data-dm-close] closes the modal it sits in
-   - clicking the dark backdrop or pressing Escape closes the top-most open modal
-   - [data-dm-focus] marks the element that gets focus when a modal opens */
+/* Shared Modal Behaviour Functions */
+
 (() => {
   "use strict";
 
@@ -27,11 +24,25 @@
     if (!modal) return;
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
+    // Hints go back into hiding for the next time the dialog opens
+    modal.querySelectorAll(".dm-field.is-touched").forEach((f) => f.classList.remove("is-touched"));
     const prev = lastFocus.get(modal);
     if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true });
   }
 
   window.DM = { open, close };
+
+  /* ---------- Field hints: shown only after the user interacts with the field ---------- */
+  function touch(el) {
+    const field = el && el.closest ? el.closest(".dm-field") : null;
+    if (field) field.classList.add("is-touched");
+  }
+  document.addEventListener("input", (e) => touch(e.target));
+  document.addEventListener("change", (e) => touch(e.target));
+  // Read-only fields cannot be typed in, so focusing them is their "interaction"
+  document.addEventListener("focusin", (e) => {
+    if (e.target.matches && e.target.matches("input[readonly]")) touch(e.target);
+  });
 
   // Only close on a backdrop click when the press ALSO started on the backdrop
   // (so selecting text inside a modal and releasing outside does not close it)

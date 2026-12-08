@@ -1,17 +1,13 @@
-/* Dropdown component
-   Upgrades every <select class="ui-select"> into a styled dropdown. The real <select> stays in the DOM
-   (hidden), so forms, validation, .value and "change" listeners keep working exactly as before.
-   Options:  data-ui="filter"   compact pill style for toolbars
-             data-placeholder   an option with value "" is shown as a muted placeholder
-   After changing a select from code, call DMSelect.refresh(select) so the label updates.
-   The list only gets a scrollbar when its options really do not fit (taller than 280px or than the
-   free space on screen); short lists never scroll. */
+/* Dropdown Component */
+
 (() => {
   'use strict';
 
   const MAX_MENU_HEIGHT = 280;
+  const MIN_SPACE_BELOW = 170; // below this, and with more room above, the list flips up
   const instances = new WeakMap();
   let menu = null;
+  let list = null;
   let openFor = null;
 
   function ensureMenu() {
@@ -20,6 +16,11 @@
     menu.className = 'ui-sel-menu';
     menu.setAttribute('role', 'listbox');
     menu.hidden = true;
+
+    list = document.createElement('div');
+    list.className = 'ui-sel-scroll';
+    menu.appendChild(list);
+
     // Keep focus on the button while the pointer is on the list
     menu.addEventListener('mousedown', (e) => e.preventDefault());
     document.body.appendChild(menu);
@@ -40,20 +41,22 @@
     menu.style.minWidth = r.width + 'px';
     menu.style.left = r.left + 'px';
 
-    // Measure the list at its full natural height (border included) before limiting it
-    menu.style.maxHeight = 'none';
-    menu.style.overflowY = 'hidden';
+    // Measure the list at its full natural height before limiting it
+    list.style.maxHeight = 'none';
+    list.style.overflowY = 'hidden';
     const natural = menu.offsetHeight;
+    const chrome = natural - list.offsetHeight; // menu padding + border
 
     const spaceBelow = window.innerHeight - r.bottom - 14;
     const spaceAbove = r.top - 14;
-    const flip = natural > spaceBelow && spaceAbove > spaceBelow;
+    // Prefer opening below; only flip up when there is hardly any room underneath
+    const flip = spaceBelow < MIN_SPACE_BELOW && spaceAbove > spaceBelow;
     const space = flip ? spaceAbove : Math.max(120, spaceBelow);
 
     const height = Math.min(natural, MAX_MENU_HEIGHT, space);
-    menu.style.maxHeight = height + 'px';
+    list.style.maxHeight = Math.max(40, height - chrome) + 'px';
     // Scrollbar only when the options do not fit
-    menu.style.overflowY = natural > height ? 'auto' : 'hidden';
+    list.style.overflowY = natural > height ? 'auto' : 'hidden';
     menu.style.top = (flip ? r.top - 6 - height : r.bottom + 6) + 'px';
 
     const w = menu.offsetWidth;
@@ -89,8 +92,8 @@
     if (!inst || select.disabled) return;
     close();
 
-    const m = ensureMenu();
-    m.replaceChildren();
+    ensureMenu();
+    list.replaceChildren();
     Array.from(select.options).forEach((opt, i) => {
       const item = document.createElement('div');
       item.className = 'ui-sel-opt';
@@ -109,15 +112,16 @@
         item.appendChild(check);
       }
       item.addEventListener('click', () => { if (!opt.disabled) choose(select, i); });
-      m.appendChild(item);
+      list.appendChild(item);
     });
 
-    m.hidden = false;
+    menu.hidden = false;
+    list.scrollTop = 0;
     position(inst.btn);
     inst.btn.setAttribute('aria-expanded', 'true');
     inst.wrap.classList.add('is-open');
     openFor = select;
-    const current = m.querySelector('.is-selected');
+    const current = list.querySelector('.is-selected');
     if (current) current.scrollIntoView({ block: 'nearest' });
   }
 
@@ -168,7 +172,7 @@
       if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
       if (k === 'Tab') { close(); return; }
 
-      const items = Array.from(menu.children);
+      const items = Array.from(list.children);
       let idx = items.findIndex((n) => n.classList.contains('is-active'));
       if (idx < 0) idx = items.findIndex((n) => n.classList.contains('is-selected'));
       const step = (d) => {

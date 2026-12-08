@@ -94,6 +94,9 @@ $stmt = $pdo->query("
   LIMIT 5
 ");
 $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Changes the version number in the CSS link so browsers never keep an old copy of the file
+$assetVersion = '4';
 ?>
 
 <!doctype html>
@@ -107,9 +110,9 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/Dormonitory/assets/css/sidebar-navbar-styles.css" />
-  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css" />
-  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css" />
-  <link rel="stylesheet" href="/Dormonitory/assets/css/admin/dashboard.css" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/components.css?v=<?= $assetVersion ?>" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/shared-ui.css?v=<?= $assetVersion ?>" />
+  <link rel="stylesheet" href="/Dormonitory/assets/css/admin/dashboard.css?v=<?= $assetVersion ?>" />
 </head>
 
 <body>
@@ -119,102 +122,78 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
   <div class="layout pg-dash">
     <div class="main">
 
-      <!-- Greeting card with admin name -->
-      <div class="greeting-card">
+      <!-- Greeting + quick actions in one card, separated by a divider -->
+      <section class="welcome-card">
         <h1>Hi, <?php echo htmlspecialchars($fullname); ?></h1>
         <p>Here's what's happening with your property today.</p>
-      </div>
 
-      <!-- Quick action buttons -->
-      <div class="quick-actions-card">
-        <h2>Quick Actions</h2>
+        <div class="welcome-divider" role="separator"></div>
+
         <div class="actions-grid">
-          <a href="resident-management.php" class="quick-action-link">
-            <button class="action-btn">
-              <div class="icon-placeholder"><i class="bi bi-person-fill"></i></div>
-              Manage Residents
-            </button>
+          <a href="resident-management.php" class="action-btn">
+            <span class="action-icon"><i class="bi bi-person-fill"></i></span>
+            <span class="action-label">Manage Residents</span>
           </a>
-          <a href="room-management.php" class="quick-action-link">
-            <button class="action-btn">
-              <div class="icon-placeholder"><i class="bi bi-door-open"></i></div>
-              Manage Rooms
-            </button>
+          <a href="room-management.php" class="action-btn">
+            <span class="action-icon"><i class="bi bi-door-open"></i></span>
+            <span class="action-label">Manage Rooms</span>
           </a>
-          <a href="visitor-management.php" class="quick-action-link">
-            <button class="action-btn">
-              <div class="icon-placeholder"><i class="bi bi-person-badge-fill"></i></div>
-              View Visitor Log
-            </button>
+          <a href="visitor-management.php" class="action-btn">
+            <span class="action-icon"><i class="bi bi-person-badge-fill"></i></span>
+            <span class="action-label">View Visitor Log</span>
           </a>
           <!-- Opens the report generation modal -->
           <button class="action-btn" type="button" onclick="DM.open('reportModal')">
-            <div class="icon-placeholder"><i class="bi bi-file-earmark-text"></i></div>
-            Generate Report
+            <span class="action-icon"><i class="bi bi-file-earmark-text"></i></span>
+            <span class="action-label">Generate Report</span>
           </button>
         </div>
-      </div>
+      </section>
 
-      <!-- Stat cards: residents, occupancy, visitors, available beds -->
+      <!-- Stat cards: residents, occupancy, visitors, available beds (identical layout, so content changes never break them) -->
       <div class="stat-grid">
 
         <div class="stat-card">
-          <div class="stat-left">
-            <div class="stat-top">
-              <div class="stat-icon"><i class="bi bi-people"></i></div>
-              <span class="stat-label">Total<br />Residents</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-value"><?php echo $totalResidents; ?></div>
-            </div>
+          <div class="stat-head">
+            <div class="stat-icon"><i class="bi bi-people"></i></div>
+            <span class="stat-label">Total Residents</span>
           </div>
-          <i class="bi bi-people stat-deco"></i>
+          <div class="stat-value"><?php echo $totalResidents; ?></div>
           <div class="stat-badge">Registered residents</div>
+          <i class="bi bi-people stat-deco"></i>
         </div>
 
         <div class="stat-card">
-          <div class="stat-left">
-            <div class="stat-top">
-              <div class="stat-icon"><i class="bi bi-door-open"></i></div>
-              <span class="stat-label">Current<br />Occupancy</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-value"><?php echo $occupancyPct; ?>%</div>
-            </div>
+          <div class="stat-head">
+            <div class="stat-icon"><i class="bi bi-door-open"></i></div>
+            <span class="stat-label">Current Occupancy</span>
           </div>
-          <i class="bi bi-door-open stat-deco"></i>
+          <div class="stat-value"><?php echo $occupancyPct; ?>%</div>
           <div class="stat-badge">
             <?php echo $occupancyBadge; ?> ·
             <?php echo $totalAssigned; ?>/<?php echo $totalCapacity; ?> beds
           </div>
+          <i class="bi bi-door-open stat-deco"></i>
         </div>
 
         <div class="stat-card">
-          <div class="stat-left">
-            <div class="stat-top">
-              <div class="stat-icon"><i class="bi bi-person-badge-fill"></i></div>
-              <span class="stat-label">Total<br />Visitors</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-value"><?php echo $totalVisitors; ?></div>
-            </div>
+          <div class="stat-head">
+            <div class="stat-icon"><i class="bi bi-person-badge-fill"></i></div>
+            <span class="stat-label">Total Visitors</span>
           </div>
-          <i class="bi bi-person-badge-fill stat-deco"></i>
+          <div class="stat-value"><?php echo $totalVisitors; ?></div>
           <div class="stat-badge">Today</div>
+          <i class="bi bi-person-badge-fill stat-deco"></i>
         </div>
 
         <div class="stat-card">
-          <div class="stat-left">
-            <div class="stat-top">
-              <div class="stat-icon"><i class="bi bi-door-closed"></i></div>
-              <span class="stat-label">Available<br />Beds</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-value"><?php echo $availableBeds; ?></div>
-            </div>
+          <div class="stat-head">
+            <div class="stat-icon"><i class="bi bi-door-closed"></i></div>
+            <span class="stat-label">Available Beds</span>
           </div>
-          <i class="bi bi-door-closed stat-deco"></i>
+          <div class="stat-value"><?php echo $availableBeds; ?></div>
           <div class="stat-badge">Open slots</div>
+          <i class="bi bi-door-closed stat-deco"></i>
         </div>
 
       </div>
@@ -329,8 +308,8 @@ $liveTraffic = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <script src="/Dormonitory/assets/js/modals.js"></script>
-  <script src="/Dormonitory/assets/js/dm-select.js"></script>
+  <script src="/Dormonitory/assets/js/modals.js?v=<?= $assetVersion ?>"></script>
+  <script src="/Dormonitory/assets/js/dm-select.js?v=<?= $assetVersion ?>"></script>
   <script>
     // Pass PHP trend data to JS
     const trendData = <?= $trendJson ?>;

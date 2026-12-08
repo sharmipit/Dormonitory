@@ -1,5 +1,4 @@
-/* Visitor log
-   The calendar's own styles live in calendar.css; the details dialog uses components.css. */
+/* Visitor Log */
 
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
 body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; color:#3e4755; }
@@ -7,9 +6,11 @@ body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; col
 .pg-vis { --accent:#3030b6; --text-primary:#3e4755; --text-secondary:#9e9a9a; }
 .pg-vis .card { background:#fff; border-radius:20px; padding:20px; margin-top:20px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
 
-/* Search + date filter share one row (the form itself adds no box) */
-.pg-vis .top-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
-.pg-vis .search-form { display:contents; }
+/* Search + date filter share one row, side by side from the left (the form itself adds no box) */
+.pg-vis .top-bar { display:flex; justify-content:flex-start; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+/* The form is the row: search first, calendar right beside it, all packed to the left */
+.pg-vis .top-bar .search-form { display:flex; flex:0 1 auto; justify-content:flex-start; align-items:center; flex-wrap:wrap; gap:12px; margin:0 auto 0 0; width:auto; max-width:100%; }
+.pg-vis .top-bar .search-form .dm-cal-field { flex:0 0 auto; margin:0; }
 .pg-vis .search { display:flex; align-items:center; background:#f1f2f6; padding:10px 15px; border-radius:30px; width:300px; max-width:100%; }
 .pg-vis .search input { border:none; outline:none; background:transparent; margin-left:10px; width:100%; font-size:.95rem; color:var(--text-primary); }
 
@@ -43,5 +44,6 @@ body { font-family:"Inter",sans-serif; background:#f4f7fe; min-height:100vh; col
 @media (max-width:768px) {
   .pg-vis .main { padding:15px; }
   .pg-vis .top-bar { flex-direction:column; align-items:stretch; gap:12px; }
+  .pg-vis .top-bar .search-form { flex-direction:column; align-items:stretch; width:100%; margin:0; }
   .pg-vis .search { width:100%; }
 }
